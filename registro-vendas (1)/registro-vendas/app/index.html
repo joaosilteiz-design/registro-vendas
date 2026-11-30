@@ -231,13 +231,15 @@ label.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15p
 .seg button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 4px rgb(0 0 0/.12)}
 .amsg{font-size:14px;margin:12px 0 0;color:var(--muted)}.amsg.err{color:var(--brick)}.amsg.ok{color:var(--ok)}
 .codebox{font-size:26px;font-weight:800;letter-spacing:.12em;background:var(--panel2);border-radius:10px;padding:8px 14px;display:inline-block}
-@media print{body.printing .app,body.printing .bottom,body.printing #toast{display:none!important}
- body.printing dialog:not(#dRec){display:none!important}
- body.printing #dRec{position:static;box-shadow:none;width:auto;max-width:none;max-height:none;height:auto;margin:0;background:#fff}
- body.printing #dRec .dh,body.printing #dRec .df{display:none!important}
- body.printing #dRec .db{background:#fff!important;overflow:visible;padding:0}
- body.printing .paper{box-shadow:none;max-width:80mm;margin:0 auto}
- body.printing dialog::backdrop{background:none}}
+#printArea{position:absolute;left:-10000px;top:0;background:#fff;color:#000;font:12.5px/1.35 Arial,Helvetica,sans-serif;padding:2mm 3mm;box-sizing:border-box}
+#printArea .c{text-align:center}#printArea .b{font-weight:700}#printArea .big{font-size:17px;font-weight:800}
+#printArea .loja{font-size:16px;font-weight:800;text-align:center;line-height:1.2}
+#printArea hr{border:0;border-top:1px dashed #000;margin:5px 0}
+#printArea .l{display:flex;justify-content:space-between;gap:6px}#printArea .l span:last-child{white-space:nowrap;text-align:right}
+#printArea .it{margin:3px 0}#printArea .sm{font-size:11px}
+#printArea.a4{font-size:14px}#printArea.a4 .loja{font-size:22px}#printArea.a4 .big{font-size:20px}
+@media print{body.printing>*:not(#printArea){display:none!important}body.printing dialog{display:none!important}
+ body.printing #printArea{position:static;left:0}body.printing{background:#fff!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=(t.tHead&&t.tHead.rows[0]&&t.tHead.rows[0].cells[i]?.textContent)||''}}).observe(document,{childList:true,subtree:true})</script>
 </head><body>
@@ -446,6 +448,7 @@ label.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15p
 
 <datalist id="dlCli"></datalist><datalist id="dlCat"></datalist><datalist id="dlForn"></datalist>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="printArea" aria-hidden="true"></div><style id="pageStyle"></style>
 
 <script>
 {
@@ -475,7 +478,7 @@ const opts=(arr,sel)=>arr.map(x=>`<option value="${esc(x)}"${x===sel?' selected'
 const ic=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
 
 /* ========== estado ========== */
-const DEF={loja:'Minha Loja',tel:'',rodape:'Obrigado pela preferência!',meta:0,minPadrao:1,
+const DEF={loja:'Minha Loja',tel:'',rodape:'Obrigado pela preferência!',meta:0,minPadrao:1,lojaDoc:'',lojaEnd:'',notaPapel:'80',notaAuto:false,notaDireto:true,notaImpressora:'',
  pags:['Pix','Dinheiro','Cartão de débito','Cartão de crédito','Fiado','Outro'],
  taxas:{'Pix':0,'Dinheiro':0,'Cartão de débito':1.99,'Cartão de crédito':4.99,'Fiado':0,'Outro':0},
  despCats:['Material / mercadoria','Embalagem','Frete e envio','Anúncios','Aluguel','Taxas e impostos','Outros']};
@@ -783,7 +786,14 @@ SH.ajustes=()=>`<div class="cols2" style="margin-top:12px">
   <div class="g2"><label><span>WhatsApp da loja</span><input id="cfTel" inputmode="tel" value="${esc(cfg.tel)}"></label>
   <label><span>Meta de faturamento mensal (R$)</span><input id="cfMeta" inputmode="decimal" value="${esc(fin(cfg.meta))}" placeholder="0,00"></label></div>
   <label><span>Mensagem no fim do recibo</span><input id="cfRod" value="${esc(cfg.rodape)}"></label>
+  <div class="g2"><label><span>CNPJ ou CPF (aparece na notinha)</span><input id="cfDoc" value="${esc(cfg.lojaDoc)}"></label>
+  <label><span>Endereço (aparece na notinha)</span><input id="cfEnd" value="${esc(cfg.lojaEnd)}"></label></div>
   <label><span>Estoque mínimo padrão para novas peças</span><input id="cfMin" type="number" min="0" value="${esc(cfg.minPadrao)}"></label>
+  <div class="ch" style="margin-top:18px"><h2>Notinha (impressão)</h2><button type="button" class="btn sm" data-act="notaTeste">Imprimir teste</button></div>
+  <div class="g2"><label><span>Papel</span><select id="cfPapel"><option value="80"${cfg.notaPapel==='80'?' selected':''}>Bobina térmica 80 mm</option><option value="58"${cfg.notaPapel==='58'?' selected':''}>Bobina térmica 58 mm</option><option value="a4"${cfg.notaPapel==='a4'?' selected':''}>Folha A4 (impressora comum)</option></select></label>
+  <label><span>Impressora</span><select id="cfImp"><option value="">Padrão do Windows</option>${cfg.notaImpressora?`<option value="${esc(cfg.notaImpressora)}" selected>${esc(cfg.notaImpressora)}</option>`:''}</select></label></div>
+  <label class="chk"><input type="checkbox" id="cfDireto"${cfg.notaDireto?' checked':''}> Imprimir direto, sem abrir a janela de impressão</label>
+  <label class="chk"><input type="checkbox" id="cfAuto"${cfg.notaAuto?' checked':''}> Imprimir a notinha sozinho ao salvar cada venda</label>
   <div class="ch" style="margin-top:18px"><h2>Formas de pagamento e taxas</h2></div>
   <p class="hint" style="margin-top:-6px">A taxa (%) da maquininha, link ou marketplace é descontada do lucro de cada venda. Formas com “fiado” no nome ficam como pagamento pendente.</p>
   <div id="cfPags">${cfg.pags.map(p=>pagRow(p,cfg.taxas[p]||0)).join('')}</div>
@@ -809,7 +819,11 @@ SH.ajustes=()=>`<div class="cols2" style="margin-top:12px">
  </div></div>`;
 function pagRow(n,t){return`<div class="pgrow"><input class="pgN" value="${esc(n)}" aria-label="Forma de pagamento"><div class="ig"><input class="pgT" inputmode="decimal" value="${esc(fin(t)||'0')}" aria-label="Taxa"><span>%</span></div><button type="button" class="btn sm del" data-act="rmPag">Remover</button></div>`}
 let membrosCache=null;
+let impCarregadas=false;
 BD.ajustes=()=>{const c=$('#cfCount');if(!c)return;
+ const si=$('#cfImp');if(si&&!si.dataset.ok&&window.rvDesktop){si.dataset.ok=1;rvDesktop.impressoras().then(L=>{if(!Array.isArray(L)||!$('#cfImp'))return;const cur=$('#cfImp').value;
+  $('#cfImp').innerHTML='<option value="">Padrão do Windows</option>'+L.map(x=>`<option value="${esc(x.name)}"${x.name===cur?' selected':''}>${esc(x.displayName||x.name)}${x.isDefault?' (padrão)':''}</option>`).join('')}).catch(()=>{})}
+ if(!window.rvDesktop){const d=$('#cfDireto');if(d){d.disabled=true;d.closest('label').title='Disponível no programa instalado'}}
  c.textContent=`${Object.keys(S.p).length} peças · ${Object.keys(S.v).length} vendas · ${Object.keys(S.c).length} clientes · ${Object.keys(S.d).length} despesas`;
  $('#cfInfo').textContent='Os dados ficam no banco da loja na nuvem (Supabase) e são iguais em todos os computadores conectados. Sem internet, o app continua funcionando e envia as alterações quando a conexão voltar.';
  $('#cfUser').textContent=user?user.email:'';$('#cfCod').textContent=loja&&loja.codigo||'—';
@@ -876,7 +890,7 @@ $('#fV').addEventListener('submit',async e=>{e.preventDefault();cart=cart.filter
   pagtos:f.status==='pago'?[{d:f.data,valor:total(f),forma:f.pag}]:(ent>0?[{d:f.data,valor:Math.min(ent,total(f)),forma:f.pag}]:[])};
  if(old&&old.status==='pendente'&&v.status==='pendente'&&Math.abs(ent-pago(old))<0.005)v.pagtos=old.pagtos||[];
  if(v.status==='pendente'&&aberto(v)<=0.005)v.status='pago';
- $('#dV').close();await saveVenda(v,old);toast(old?'Venda '+numV(v)+' atualizada':'Venda '+numV(v)+' registrada: '+brl(total(v)));if(!old)abrirRecibo(v.id)});
+ $('#dV').close();await saveVenda(v,old);toast(old?'Venda '+numV(v)+' atualizada':'Venda '+numV(v)+' registrada: '+brl(total(v)));if(!old){abrirRecibo(v.id);if(cfg.notaAuto)imprimirNota(v)}});
 async function mexeEstoque(d,tipo,ref){for(const id in d){const p=S.p[id];if(!p||!d[id])continue;const movs=[{d:today(),t:tipo,q:d[id],ref:ref||''},...(p.movs||[])].slice(0,60);await put('p',{...p,estoque:(+p.estoque||0)+d[id],movs})}}
 async function saveVenda(v,old){const d={};if(old)old.itens.forEach(i=>{if(i.pecaId)d[i.pecaId]=(d[i.pecaId]||0)+(+i.qtd||0)});v.itens.forEach(i=>{if(i.pecaId)d[i.pecaId]=(d[i.pecaId]||0)-(+i.qtd||0)});
  put('v',v);await mexeEstoque(d,old?'Venda editada':'Venda',numV(v))}
@@ -899,7 +913,7 @@ function abrirRecibo(id){const v=S.v[id];if(!v)return;recId=id;const c=S.c[v.cli
  <div class="l"><span>Pagamento</span><span>${esc(v.pag)}${v.parc>1?' · '+v.parc+'x':''}</span></div>
  ${v.status==='pendente'?`${pago(v)?`<div class="l"><span>Já pago</span><span>${esc(brl(pago(v)))}</span></div>`:''}<div class="l"><span>Em aberto</span><span><b>${esc(brl(aberto(v)))}</b></span></div>${v.venc?`<div class="l"><span>Vencimento</span><span>${esc(dBR4(v.venc))}</span></div>`:''}<div class="c"><span class="stamp due">EM ABERTO</span></div>`:'<div class="c"><span class="stamp ok">PAGO</span></div>'}
  ${v.obs?`<hr><div class="c">${esc(v.obs)}</div>`:''}${cfg.rodape?`<hr><div class="c">${esc(cfg.rodape)}</div>`:''}`;
- $('#recF').innerHTML=`<button class="btn sm" data-act="editV" data-id="${esc(v.id)}">Editar venda</button><span class="sp"></span><button class="btn sm" data-act="recPrint">Imprimir</button><button class="btn sm" data-act="recCopy">Copiar texto</button><button class="btn sm" data-act="recDl">Baixar</button><a class="btn pri" href="${esc(waLink(c&&c.tel,reciboTxt(v)))}" target="_blank" rel="noopener">Enviar no WhatsApp</a>`;
+ $('#recF').innerHTML=`<button class="btn sm" data-act="editV" data-id="${esc(v.id)}">Editar venda</button><span class="sp"></span><button class="btn sm" data-act="recPrint">Imprimir notinha</button><button class="btn sm" data-act="recCopy">Copiar texto</button><button class="btn sm" data-act="recDl">Baixar</button><a class="btn pri" href="${esc(waLink(c&&c.tel,reciboTxt(v)))}" target="_blank" rel="noopener">Enviar no WhatsApp</a>`;
  $('#dRec').open||$('#dRec').showModal()}
 
 /* receber */
@@ -910,6 +924,28 @@ function abrirReceber(id){const v=S.v[id];if(!v)return;recebId=id;$('#rInfo').in
 $('#fR').addEventListener('submit',e=>{e.preventDefault();const v=S.v[recebId];if(!v)return;const val=r2(num($('#rVal').value));if(val<=0){toast('Informe o valor');return}
  const n={...v,pagtos:[...(v.pagtos||[]),{d:$('#rData').value||today(),valor:val,forma:$('#rPag').value}]};if(aberto(n)<=0.005){n.status='pago';n.pagoEm=$('#rData').value||today()}
  put('v',n);$('#dR').close();toast(n.status==='pago'?'Quitado! '+numV(n)+' está pago':'Recebido '+brl(val)+' — falta '+brl(aberto(n)))});
+
+/* ========== notinha ========== */
+function notaHTML(v){const hr='<hr>',dt=v.criado?new Date(v.criado):null,hora=dt?' '+pad(dt.getHours())+':'+pad(dt.getMinutes()):'';
+ return`<div class="loja">${esc(cfg.loja)}</div>${cfg.lojaDoc?`<div class="c sm">CNPJ/CPF ${esc(cfg.lojaDoc)}</div>`:''}${cfg.lojaEnd?`<div class="c sm">${esc(cfg.lojaEnd)}</div>`:''}${cfg.tel?`<div class="c sm">WhatsApp ${esc(cfg.tel)}</div>`:''}${hr}
+ <div class="l b"><span>VENDA ${esc(numV(v))}</span><span>${esc(dBR4(v.data))}${esc(hora)}</span></div>${v.cliNome?`<div>Cliente: ${esc(v.cliNome)}</div>`:''}${hr}
+ ${v.itens.map(i=>`<div class="it"><div>${esc(i.nome)}</div><div class="l"><span>${esc(i.qtd)} x ${esc(brl(i.preco))}</span><span class="b">${esc(brl(i.preco*i.qtd))}</span></div></div>`).join('')}${hr}
+ <div class="l"><span>Subtotal (${qtdV(v)} ${qtdV(v)===1?'item':'itens'})</span><span>${esc(brl(sub(v)))}</span></div>
+ ${v.desc?`<div class="l"><span>Desconto</span><span>- ${esc(brl(v.desc))}</span></div>`:''}${v.frete?`<div class="l"><span>Frete</span><span>${esc(brl(v.frete))}</span></div>`:''}
+ <div class="l big"><span>TOTAL</span><span>${esc(brl(total(v)))}</span></div>
+ <div class="l"><span>Pagamento</span><span>${esc(v.pag)}${v.parc>1?' '+v.parc+'x de '+esc(brl(total(v)/v.parc)):''}</span></div>
+ ${v.status==='pendente'?`${pago(v)?`<div class="l"><span>Já pago</span><span>${esc(brl(pago(v)))}</span></div>`:''}<div class="l b"><span>EM ABERTO</span><span>${esc(brl(aberto(v)))}</span></div>${v.venc?`<div class="l"><span>Vencimento</span><span>${esc(dBR4(v.venc))}</span></div>`:''}`:'<div class="c b" style="margin-top:4px">*** PAGO ***</div>'}
+ ${v.obs?`${hr}<div>${esc(v.obs)}</div>`:''}${hr}${cfg.rodape?`<div class="c">${esc(cfg.rodape)}</div>`:''}<div class="c sm" style="margin-top:4px">Não é documento fiscal</div><div style="height:6mm"></div>`}
+let imprimindo=false;
+async function imprimirNota(v,silencioso){if(!v||imprimindo)return;imprimindo=true;const a=$('#printArea'),papel=cfg.notaPapel||'80';
+ a.className=papel==='a4'?'a4':'';a.style.width=papel==='a4'?'120mm':papel+'mm';a.innerHTML=notaHTML(v);
+ $('#pageStyle').textContent=papel==='a4'?'@page{size:A4;margin:12mm}':`@page{size:${papel}mm auto;margin:0}`;
+ document.body.classList.add('printing');await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+ try{if(window.rvDesktop){const r=await rvDesktop.imprimir({papel,alturaPx:Math.ceil(a.getBoundingClientRect().height),silent:!!cfg.notaDireto,impressora:cfg.notaImpressora||''});
+   if(r&&!r.ok&&r.erro&&!/cancel/i.test(r.erro))toast('Não foi possível imprimir: '+r.erro);else if(r&&r.ok&&cfg.notaDireto)toast('Notinha enviada para a impressora')}
+  else window.print()}
+ catch(e){toast('Não foi possível imprimir')}
+ finally{document.body.classList.remove('printing');imprimindo=false}}
 
 /* ========== peças ========== */
 let editP=null,pFoto='';
@@ -991,7 +1027,7 @@ document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.
 document.addEventListener('submit',e=>{if(e.target.id!=='fCfg')return;e.preventDefault();
  const pags=[],taxas={};$$('#cfPags .pgrow').forEach(r=>{const n=r.querySelector('.pgN').value.trim();if(n&&!pags.includes(n)){pags.push(n);taxas[n]=Math.max(0,num(r.querySelector('.pgT').value))}});
  if(!pags.length){toast('Mantenha pelo menos uma forma de pagamento');return}
- cfg={...cfg,loja:$('#cfLoja').value.trim()||'Minha Loja',tel:$('#cfTel').value.trim(),meta:r2(num($('#cfMeta').value)),rodape:$('#cfRod').value.trim(),minPadrao:Math.max(0,parseInt($('#cfMin').value)||0),pags,taxas,despCats:$('#cfDesp').value.split(',').map(s=>s.trim()).filter(Boolean)};
+ cfg={...cfg,loja:$('#cfLoja').value.trim()||'Minha Loja',tel:$('#cfTel').value.trim(),meta:r2(num($('#cfMeta').value)),rodape:$('#cfRod').value.trim(),lojaDoc:$('#cfDoc').value.trim(),lojaEnd:$('#cfEnd').value.trim(),notaPapel:$('#cfPapel').value,notaImpressora:$('#cfImp').value,notaDireto:$('#cfDireto').checked,notaAuto:$('#cfAuto').checked,minPadrao:Math.max(0,parseInt($('#cfMin').value)||0),pags,taxas,despCats:$('#cfDesp').value.split(',').map(s=>s.trim()).filter(Boolean)};
  if(!cfg.despCats.length)cfg.despCats=DEF.despCats.slice();putCfg();toast('Ajustes salvos')});
 document.addEventListener('click',e=>{
  const g=e.target.closest('[data-go]');if(g){const d=g.closest('dialog');if(d)d.close();go(g.dataset.go);return}
@@ -1016,7 +1052,8 @@ document.addEventListener('click',e=>{
  case'recCopy':{const v=S.v[recId];if(v)copiar(reciboTxt(v),'Recibo copiado');break}
  case'recDl':{const v=S.v[recId];if(v)baixar('recibo-'+numV(v).slice(1)+'.txt',reciboTxt(v).replace(/\*/g,''));break}
  case'receber':abrirReceber(id);break;
- case'recPrint':document.body.classList.add('printing');setTimeout(()=>{try{window.print()}catch(e){toast('Não foi possível imprimir')}document.body.classList.remove('printing')},60);break;
+ case'recPrint':imprimirNota(S.v[recId]);break;
+ case'notaTeste':imprimirNota({id:'0000',num:0,data:today(),criado:Date.now(),cliNome:'Cliente de teste',itens:[{nome:'Peça de exemplo',qtd:2,preco:25,custo:0},{nome:'Outra peça',qtd:1,preco:39.9,custo:0}],desc:0,frete:0,taxa:0,parc:1,pag:'Pix',status:'pago',pagtos:[],obs:''});break;
  case'copCod':if(loja)copiar(loja.codigo,'Código copiado');break;
  case'sair':sair();break;
  case'entrarCod':entrarCodigo();break;
