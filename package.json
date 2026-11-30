@@ -1,7 +1,7 @@
 {
   "name": "registro-vendas",
   "productName": "Registro de Vendas",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Registro de vendas, estoque, clientes e caixa da loja",
   "main": "main.js",
   "author": "Minha Loja",
@@ -9,10 +9,12 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win --x64 --publish never"
+    "dist": "electron-builder --win --x64 --publish never",
+    "release": "electron-builder --win --x64 --publish always"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.49.0"
+    "@supabase/supabase-js": "^2.49.0",
+    "electron-updater": "^6.3.9"
   },
   "devDependencies": {
     "electron": "^33.2.0",
@@ -22,10 +24,26 @@
     "appId": "br.loja.registrovendas",
     "productName": "Registro de Vendas",
     "copyright": "Minha Loja",
-    "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["main.js", "app/**/*", "build/icon.png", "package.json"],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "build/icon.ico"
     },
     "nsis": {
@@ -37,9 +55,19 @@
       "shortcutName": "Registro de Vendas",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
-      "installerLanguages": ["pt_BR"],
+      "installerLanguages": [
+        "pt_BR"
+      ],
       "language": "1046"
     },
-    "artifactName": "Registro-de-Vendas-Instalador-${version}.${ext}"
+    "artifactName": "Registro-de-Vendas-Instalador-${version}.${ext}",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "joaosilteiz-design",
+        "repo": "registro-vendas",
+        "releaseType": "release"
+      }
+    ]
   }
 }
