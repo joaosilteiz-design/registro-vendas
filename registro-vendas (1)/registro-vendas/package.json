@@ -1,7 +1,7 @@
 {
   "name": "registro-vendas",
   "productName": "Registro de Vendas",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Registro de vendas, estoque, clientes e caixa da loja",
   "main": "main.js",
   "author": "Minha Loja",
@@ -30,6 +30,7 @@
     },
     "files": [
       "main.js",
+      "preload.js",
       "app/**/*",
       "build/icon.png",
       "package.json"
@@ -63,7 +64,7 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "SEU-USUARIO-DO-GITHUB",
+        "owner": "joaosilteiz-design",
         "repo": "registro-vendas",
         "releaseType": "release"
       }

@@ -1,5 +1,5 @@
 // Registro de Vendas — app de computador (Electron)
-const { app, BrowserWindow, Menu, shell, dialog } = require('electron');
+const { app, BrowserWindow, Menu, shell, dialog, ipcMain } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
 
@@ -18,7 +18,7 @@ function criarJanela() {
     icon: path.join(__dirname, 'build', 'icon.png'),
     backgroundColor: '#151312',
     show: false,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, preload: path.join(__dirname, 'preload.js') }
   });
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   win.once('ready-to-show', () => { win.maximize(); win.show(); });
@@ -33,6 +33,26 @@ function criarJanela() {
   });
   win.on('closed', () => { win = null; });
 }
+
+// ===== Impressão da notinha =====
+ipcMain.handle('rv-impressoras', async (e) => {
+  try { return (await e.sender.getPrintersAsync()).map(p => ({ name: p.name, displayName: p.displayName, isDefault: !!p.isDefault })); }
+  catch { return []; }
+});
+ipcMain.handle('rv-imprimir', (e, o) => new Promise((resolve) => {
+  o = o || {};
+  const papel = ['80', '58', 'a4'].includes(o.papel) ? o.papel : '80';
+  const alturaPx = Math.min(Math.max(Number(o.alturaPx) || 400, 100), 20000);
+  const opts = {
+    silent: !!o.silent,
+    printBackground: true,
+    deviceName: typeof o.impressora === 'string' ? o.impressora : '',
+    margins: { marginType: papel === 'a4' ? 'default' : 'none' },
+    pageSize: papel === 'a4' ? 'A4' : { width: Number(papel) * 1000, height: Math.round(alturaPx * 25400 / 96) + 2000 }
+  };
+  if (!opts.deviceName) delete opts.deviceName;
+  e.sender.print(opts, (ok, erro) => resolve({ ok, erro: erro || '' }));
+}));
 
 const telas = [
   ['Início', 'inicio'], ['Vendas', 'vendas'], ['Estoque', 'estoque'], ['Clientes', 'clientes'],
