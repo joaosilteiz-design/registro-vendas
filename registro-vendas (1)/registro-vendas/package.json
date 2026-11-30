@@ -1,0 +1,72 @@
+{
+  "name": "registro-vendas",
+  "productName": "Registro de Vendas",
+  "version": "1.0.0",
+  "description": "Registro de vendas, estoque, clientes e caixa da loja",
+  "main": "main.js",
+  "author": "Minha Loja",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64 --publish never",
+    "release": "electron-builder --win --x64 --publish always"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.0",
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "br.loja.registrovendas",
+    "productName": "Registro de Vendas",
+    "copyright": "Minha Loja",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "app/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Registro de Vendas",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerLanguages": [
+        "pt_BR"
+      ],
+      "language": "1046"
+    },
+    "artifactName": "Registro-de-Vendas-Instalador-${version}.${ext}",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "SEU-USUARIO-DO-GITHUB",
+        "repo": "registro-vendas",
+        "releaseType": "release"
+      }
+    ]
+  }
+}
