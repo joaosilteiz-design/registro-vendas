@@ -20,11 +20,20 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - run: npm run release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm run dist
+      - id: versao
+        shell: bash
+        run: echo "v=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: instalador-windows
           path: "registro-vendas (1)/registro-vendas/dist/*.exe"
-          
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.versao.outputs.v }}
+          name: Versão ${{ steps.versao.outputs.v }}
+          make_latest: true
+          files: |
+            registro-vendas (1)/registro-vendas/dist/*.exe
+            registro-vendas (1)/registro-vendas/dist/*.blockmap
+            registro-vendas (1)/registro-vendas/dist/latest.yml
