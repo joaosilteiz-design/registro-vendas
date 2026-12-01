@@ -1,7 +1,7 @@
 {
   "name": "registro-vendas",
   "productName": "Registro de Vendas",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Vendas, garantias, orçamentos e clientes da loja",
   "main": "main.js",
   "author": "Minha Loja",
