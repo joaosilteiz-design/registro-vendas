@@ -637,6 +637,9 @@ function vencPadrao(pag,data){const base=data||today();
  const b=pD(base);let d=ymd(new Date(b.getFullYear(),b.getMonth()+1,1));while(!diaUtil(d))d=addD(d,1);return d}
 const pagTxt=v=>(v.pag||'')+((+v.parc||1)>1?' '+v.parc+'x':'')+(isFat(v.pag)&&v.venc?' · vence '+dBR(v.venc):'');
 let PDV={nome:'',num:'1'};try{Object.assign(PDV,JSON.parse(localStorage.getItem('rv-este-pc')||'{}'))}catch(e){}
+function savePDV(){try{localStorage.setItem('rv-este-pc',JSON.stringify(PDV))}catch(e){}}
+/* impressão: configurada em cada computador (cai no valor antigo da loja só se este PC ainda não escolheu) */
+const IMP=()=>({papel:PDV.papel!=null?PDV.papel:(cfg.notaPapel||'80'),impressora:PDV.impressora!=null?PDV.impressora:(cfg.notaImpressora||''),margem:PDV.margem!=null?PDV.margem:(cfg.notaMargem||''),direto:PDV.direto!=null?!!PDV.direto:cfg.notaDireto!==false});
 const operador=()=>String(PDV.nome||'').trim()||(user&&user.email?user.email.split('@')[0]:'');
 const itensTxt=x=>(x.itens||[]).map(i=>((+i.qtd||1)>1?i.qtd+'× ':'')+i.nome).join(', ');
 const cliDe=x=>(x&&x.cliId&&S.c[x.cliId])||null;
@@ -782,12 +785,12 @@ SH.ajustes=()=>`<div class="cols2" style="margin-top:12px">
   <div class="secT">Venda</div>
   <label><span>Mensagem no fim da notinha de venda</span><input id="cfVR" value="${esc(cfg.vendaRodape)}" maxlength="200"></label>
   <label class="chk"><input type="checkbox" id="cfVI"${cfg.vendaImprimir?' checked':''}> Imprimir a notinha automaticamente ao salvar cada venda</label>
-  <div class="secT">Impressão (notinhas)</div>
-  <div class="g2"><label><span>Papel</span><select id="cfPapel"><option value="80"${cfg.notaPapel==='80'?' selected':''}>Bobina térmica 80 mm</option><option value="58"${cfg.notaPapel==='58'?' selected':''}>Bobina térmica 58 mm</option><option value="a4"${cfg.notaPapel==='a4'?' selected':''}>Folha A4</option></select></label>
-  <label><span>Impressora</span><select id="cfImp"><option value="">Padrão do Windows</option>${cfg.notaImpressora?`<option value="${esc(cfg.notaImpressora)}" selected>${esc(cfg.notaImpressora)}</option>`:''}</select></label></div>
-  <label><span>Margem lateral na bobina (mm)</span><input id="cfMarg" inputmode="decimal" value="${esc(cfg.notaMargem)}" placeholder="Automática: 2 mm (a bobina de 80 mm imprime 72 mm)"></label>
+  <div class="secT">Impressão (notinhas) <small style="font-weight:400">— papel, impressora e margem ficam salvos só neste computador</small></div>
+  <div class="g2"><label><span>Papel</span><select id="cfPapel"><option value="80"${IMP().papel==='80'?' selected':''}>Bobina térmica 80 mm</option><option value="58"${IMP().papel==='58'?' selected':''}>Bobina térmica 58 mm</option><option value="a4"${IMP().papel==='a4'?' selected':''}>Folha A4</option></select></label>
+  <label><span>Impressora</span><select id="cfImp"><option value="">Padrão do Windows</option>${IMP().impressora?`<option value="${esc(IMP().impressora)}" selected>${esc(IMP().impressora)}</option>`:''}</select></label></div>
+  <label><span>Margem lateral na bobina (mm)</span><input id="cfMarg" inputmode="decimal" value="${esc(IMP().margem)}" placeholder="Automática: 2 mm (a bobina de 80 mm imprime 72 mm)"></label>
   <label><span>Vias por impressão</span><select id="cfVias"><option value="1"${+cfg.notaVias===1?' selected':''}>1 via</option><option value="2"${+cfg.notaVias===2?' selected':''}>2 vias (cliente e loja)</option><option value="3"${+cfg.notaVias===3?' selected':''}>3 vias</option></select></label>
-  <label class="chk"><input type="checkbox" id="cfDireto"${cfg.notaDireto?' checked':''}> Imprimir direto, sem abrir a janela de impressão</label>
+  <label class="chk"><input type="checkbox" id="cfDireto"${IMP().direto?' checked':''}> Imprimir direto, sem abrir a janela de impressão</label>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn pri">Salvar ajustes</button><button type="button" class="btn" data-act="notaTeste">Imprimir teste</button></div>
  </form>
  <div class="stackv" style="margin-top:0">
@@ -811,7 +814,7 @@ BD.ajustes=()=>{const c=$('#cfCount');if(!c)return;
  c.textContent=`${Object.keys(S.v).length} vendas · ${Object.keys(S.c).length} clientes · ${Object.keys(S.g).length} garantias · ${Object.keys(S.o).length} orçamentos · ${Object.keys(S.p).length} produtos`;
  $('#cfUser').textContent=user?user.email:'';$('#cfCod').textContent=loja&&loja.codigo||'—';
  const si=$('#cfImp');if(si&&!si.dataset.ok&&window.rvDesktop){si.dataset.ok=1;rvDesktop.impressoras().then(L=>{if(!Array.isArray(L)||!$('#cfImp'))return;const cur=$('#cfImp').value;
-  $('#cfImp').innerHTML='<option value="">Padrão do Windows</option>'+L.map(x=>`<option value="${esc(x.name)}"${x.name===cur?' selected':''}>${esc(x.displayName||x.name)}${x.isDefault?' (padrão)':''}</option>`).join('')}).catch(()=>{})}
+  const faltando=cur&&!L.some(x=>x.name===cur)?`<option value="${esc(cur)}" selected>${esc(cur)} (não encontrada)</option>`:'';$('#cfImp').innerHTML='<option value="">Padrão do Windows</option>'+faltando+L.map(x=>`<option value="${esc(x.name)}"${x.name===cur?' selected':''}>${esc(x.displayName||x.name)}${x.isDefault?' (padrão)':''}</option>`).join('')}).catch(()=>{})}
  if(!window.rvDesktop){const d=$('#cfDireto');if(d)d.disabled=true}
  const mm=$('#cfMembros');if(membrosCache)mm.innerHTML=membrosCache.map(m=>`<li><span>${esc(m.email||'—')}</span><span class="tag">${m.papel==='dono'?'dono':'acesso'}</span></li>`).join('');
  if(!membrosCache&&loja&&sb){membrosCache=[];sb.from('membros').select('email,papel').eq('loja_id',loja.id).then(({data})=>{membrosCache=data||[];if(ui.view==='ajustes')BD.ajustes()})}};
@@ -1005,7 +1008,7 @@ function verDoc(k,id){const x=S[k][id];if(!x)return;docAtual={k,id};$('#dCV').op
  $('#docB').className=k==='v'?'doc t':'doc a4';$('#docB').parentElement.classList.toggle('tn',k==='v');$('#docB').innerHTML=k==='g'?docGarA4(x):k==='v'?docVendaT(x):docOrcA4(x);
  const tel=(cliDe(x)||{}).tel||x.cliTel;
  $('#docF').innerHTML=`<button class="btn sm" data-act="${k==='g'?'editG':k==='v'?'editV':'editO'}" data-id="${esc(x.id)}">Editar</button>${k==='o'&&x.status!=='aprovado'?`<button class="btn sm" data-act="aprovarO" data-id="${esc(x.id)}">Marcar aprovado</button>`:''}${k==='o'?`<button class="btn sm" data-act="orcParaVenda" data-id="${esc(x.id)}">Virar venda</button>`:''}${k!=='g'?`<button class="btn sm" data-act="${k==='v'?'vendaParaGar':'orcParaGar'}" data-id="${esc(x.id)}">Gerar garantia</button>`:''}<span class="sp"></span>
- <a class="btn sm" href="${esc(waLink(tel,k==='g'?txtG(x):k==='v'?txtV(x):txtO(x)))}" target="_blank" rel="noopener">WhatsApp</a><button class="btn sm" data-act="docPdf">Salvar PDF</button><button class="btn pri" data-act="docImp">Imprimir${cfg.notaPapel!=='a4'?' notinha':''}</button>`;
+ <a class="btn sm" href="${esc(waLink(tel,k==='g'?txtG(x):k==='v'?txtV(x):txtO(x)))}" target="_blank" rel="noopener">WhatsApp</a><button class="btn sm" data-act="docPdf">Salvar PDF</button><button class="btn pri" data-act="docImp">Imprimir${IMP().papel!=='a4'?' notinha':''}</button>`;
  $('#dDoc').open||$('#dDoc').showModal()}
 
 /* ========== impressão e PDF ========== */
@@ -1016,17 +1019,17 @@ async function imprimir(html0,papel,pdfNome){if(imprimindo)return;imprimindo=tru
  const rotulo=i=>nV<2?'':(papel==='a4'?`<div style="text-align:right;font-size:11px;font-weight:700;color:#555;margin:-6px 0 8px">${VIAS[i]}</div>`:`<div class="tc b">${VIAS[i]}</div><div class="tsep"></div>`);
  let html=rotulo(0)+html0;
  if(papel==='a4'){a.className='doc a4';a.style.width='210mm';a.style.padding='11mm 13mm';$('#pageStyle').textContent='@page{size:A4;margin:0}'}
- else{const larg=papel==='58'?48:72;let mg=num(cfg.notaMargem);if(String(cfg.notaMargem||'').trim()===''||!(mg>=0&&mg<=15))mg=2;a.className='doc t';a.style.width=larg+'mm';a.style.padding=`6mm ${mg}mm 0`;$('#pageStyle').textContent=`@page{size:${larg}mm auto;margin:0}`}
+ else{const larg=papel==='58'?48:72;let mg=num(IMP().margem);if(String(IMP().margem||'').trim()===''||!(mg>=0&&mg<=15))mg=2;a.className='doc t';a.style.width=larg+'mm';a.style.padding=`6mm ${mg}mm 0`;$('#pageStyle').textContent=`@page{size:${larg}mm auto;margin:0}`}
  a.innerHTML=html;document.body.classList.add('printing');await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
  try{if(pdfNome){if(window.rvDesktop&&rvDesktop.pdf){const r=await rvDesktop.pdf({nome:pdfNome});if(r&&r.ok)toast('PDF salvo'+(r.caminho?': '+r.caminho:''));else if(r&&r.erro)toast('Não foi possível salvar o PDF: '+r.erro)}
    else{toast('Na janela que abrir, escolha “Salvar como PDF”');window.print()}}
-  else if(window.rvDesktop){for(let i=0;i<nV;i++){if(i){a.innerHTML=rotulo(i)+html0;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))}const r=await rvDesktop.imprimir({papel,larguraMm:papel==='58'?48:papel==='a4'?0:72,alturaPx:Math.ceil(a.getBoundingClientRect().height),silent:!!cfg.notaDireto,impressora:cfg.notaImpressora||''});
-   if(r&&!r.ok){if(r.erro&&!/cancel/i.test(r.erro))toast('Não foi possível imprimir: '+r.erro);break}}if(cfg.notaDireto)toast(nV>1?nV+' vias enviadas para a impressora':'Enviado para a impressora')}
+  else if(window.rvDesktop){for(let i=0;i<nV;i++){if(i){a.innerHTML=rotulo(i)+html0;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))}const r=await rvDesktop.imprimir({papel,larguraMm:papel==='58'?48:papel==='a4'?0:72,alturaPx:Math.ceil(a.getBoundingClientRect().height),silent:!!IMP().direto,impressora:IMP().impressora||''});
+   if(r&&!r.ok){if(r.erro&&!/cancel/i.test(r.erro))toast('Não foi possível imprimir: '+r.erro);break}}if(IMP().direto)toast(nV>1?nV+' vias enviadas para a impressora':'Enviado para a impressora')}
   else{if(nV>1)a.innerHTML=Array.from({length:nV},(_,i)=>rotulo(i)+html0).join('<div style="break-after:page;page-break-after:always;height:8mm"></div>');window.print()}}
  catch(e){toast('Não foi possível imprimir')}finally{document.body.classList.remove('printing');imprimindo=false}}
-function imprimirG(g){const p=cfg.notaPapel||'80';imprimir(p==='a4'?docGarA4(g):docGarT(g),p)}
-function imprimirV(v){const p=cfg.notaPapel||'80';imprimir(p==='a4'?docVendaA4(v):docVendaT(v),p)}
-function imprimirO(o){const p=cfg.notaPapel||'80';imprimir(p==='a4'?docOrcA4(o):docOrcT(o),p)}
+function imprimirG(g){const p=IMP().papel||'80';imprimir(p==='a4'?docGarA4(g):docGarT(g),p)}
+function imprimirV(v){const p=IMP().papel||'80';imprimir(p==='a4'?docVendaA4(v):docVendaT(v),p)}
+function imprimirO(o){const p=IMP().papel||'80';imprimir(p==='a4'?docOrcA4(o):docOrcT(o),p)}
 function pdfDoc(k,x){imprimir(k==='g'?docGarA4(x):k==='v'?docVendaA4(x):docOrcA4(x),'a4',(k==='g'?'Garantia-':k==='v'?'Venda-':'Orcamento-')+numF(x)+'-'+nomeArq(x.cliNome||'Consumidor')+'.pdf')}
 
 /* ========== confirmar ========== */
@@ -1047,6 +1050,9 @@ document.addEventListener('change',async e=>{const t=e.target;
  if(t.id==='cfLogo'){const f=t.files[0];t.value='';if(!f)return;try{logoTmp=await reduzImg(f,420,'image/png');$('#cfLogoBox').innerHTML=`<img src="${logoTmp}" alt="Logo">`;toast('Logo escolhida — clique em Salvar ajustes')}catch(err){toast('Não consegui abrir essa imagem')}}});
 function reduzImg(file,M,tipo){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const s=Math.min(1,M/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*s));c.height=Math.max(1,Math.round(img.height*s));const x=c.getContext('2d');if(tipo!=='image/png'){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height)}x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);let d=c.toDataURL(tipo);if(d.length>200000)d=c.toDataURL('image/jpeg',.8);res(d)};img.onerror=()=>{URL.revokeObjectURL(u);rej()};img.src=u})}
 
+/* impressora deste computador: salva na hora em que muda */
+function salvarImpPC(){if(!$('#cfImp'))return;PDV.papel=$('#cfPapel').value;PDV.impressora=$('#cfImp').value;PDV.margem=$('#cfMarg').value.trim();PDV.direto=$('#cfDireto').checked;savePDV()}
+document.addEventListener('change',e=>{if(['cfPapel','cfImp','cfDireto','cfMarg'].includes(e.target.id)){salvarImpPC();toast(e.target.id==='cfImp'?'Impressora deste computador: '+($('#cfImp').value||'Padrão do Windows'):'Impressão deste computador salva')}});
 /* ========== eventos ========== */
 document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.f;if(f&&f in F){F[f]=e.target.value;BD[ui.view]()}});
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.f&&t.tagName==='SELECT'&&t.dataset.f in F){F[t.dataset.f]=t.value;BD[ui.view]()}});
@@ -1055,7 +1061,8 @@ document.addEventListener('submit',e=>{if(e.target.id!=='fCfg')return;e.preventD
  cfg={...cfg,loja:$('#cfLoja').value.trim()||'Minha Loja',lojaDoc:$('#cfDoc').value.trim(),tel:$('#cfTel').value.trim(),lojaEnd:$('#cfEnd').value.trim(),lojaEmail:$('#cfEmail').value.trim(),
   logo:logoTmp!==null?logoTmp:cfg.logo,garNovaP:Math.max(1,parseInt($('#cfNP').value)||6),garNovaU:$('#cfNU').value,garRecP:Math.max(1,parseInt($('#cfRP').value)||3),garRecU:$('#cfRU').value,lojaIE:$('#cfIE').value.trim(),termos:$('#cfTermos').value.trim()||TERMOS_PADRAO,
   orcValidade:Math.max(1,parseInt($('#cfOV').value)||7),orcPrazo:$('#cfOP').value.trim(),orcCond:$('#cfOC').value.trim(),orcRodape:$('#cfOR').value.trim(),
-  vendaRodape:$('#cfVR').value.trim(),vendaImprimir:$('#cfVI').checked,notaPapel:$('#cfPapel').value,notaVias:parseInt($('#cfVias').value)||2,notaImpressora:$('#cfImp').value,notaMargem:$('#cfMarg').value.trim(),notaDireto:$('#cfDireto').checked};
+  vendaRodape:$('#cfVR').value.trim(),vendaImprimir:$('#cfVI').checked,notaVias:parseInt($('#cfVias').value)||2};
+ salvarImpPC();
  logoTmp=null;putCfg();toast('Ajustes salvos')});
 document.addEventListener('click',e=>{
  const g=e.target.closest('[data-go]');if(g){const d=g.closest('dialog');if(d)d.close();go(g.dataset.go);return}
