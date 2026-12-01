@@ -495,7 +495,8 @@ details.termos textarea{margin-top:10px;font-size:14px}
   <button type="button" class="btn sm" data-act="vAddItem">+ Adicionar item</button>
   <div class="secT">Pagamento</div>
   <div class="g3">
-   <label><span>Forma de pagamento</span><select id="vPag"><option>Pix</option><option>Dinheiro</option><option>Cartão de débito</option><option>Cartão de crédito</option><option>Outro</option></select></label>
+   <label><span>Forma de pagamento</span><select id="vPag"><option>Pix</option><option>Dinheiro</option><option>Cartão de débito</option><option>Cartão de crédito</option><option>Faturado semanal</option><option>Faturado mensal</option><option>Outro</option></select></label>
+   <label id="vVencL"><span>Vencimento</span><input id="vVenc" type="date"></label>
    <label id="vParcL"><span>Parcelas</span><select id="vParc"></select></label>
    <label id="vRecL"><span>Valor recebido (R$)</span><input id="vRec" inputmode="decimal" placeholder="Para calcular o troco"></label>
    <label><span>Desconto (R$)</span><input id="vDesc" inputmode="decimal" placeholder="0,00"></label>
@@ -628,7 +629,9 @@ function sitO(o){if(o.status==='aprovado')return{k:'aprovado',t:'Aprovado',c:'ok
 const subV=v=>(v.itens||[]).reduce((s,i)=>s+(+i.preco||0)*(+i.qtd||0),0);
 const totV=v=>Math.max(0,r2(subV(v)-(+v.desc||0)+(+v.frete||0)));
 const trocoV=v=>v.pag==='Dinheiro'&&+v.recebido>totV(v)?r2(+v.recebido-totV(v)):0;
-const pagTxt=v=>(v.pag||'')+((+v.parc||1)>1?' '+v.parc+'x':'');
+const isFat=p=>/^Faturado/.test(p||'');
+const vencPadrao=(pag,data)=>addD(data||today(),pag==='Faturado semanal'?7:30);
+const pagTxt=v=>(v.pag||'')+((+v.parc||1)>1?' '+v.parc+'x':'')+(isFat(v.pag)&&v.venc?' · vence '+dBR(v.venc):'');
 let PDV={nome:'',num:'1'};try{Object.assign(PDV,JSON.parse(localStorage.getItem('rv-este-pc')||'{}'))}catch(e){}
 const operador=()=>String(PDV.nome||'').trim()||(user&&user.email?user.email.split('@')[0]:'');
 const itensTxt=x=>(x.itens||[]).map(i=>((+i.qtd||1)>1?i.qtd+'× ':'')+i.nome).join(', ');
@@ -878,20 +881,23 @@ function vItemEv(e){const r=e.target.closest('.irow');if(!r)return;const i=vIten
  r.querySelector('.lt').textContent=brl((+i.preco||0)*(+i.qtd||0));vTot()}
 $('#vItens').addEventListener('input',vItemEv);$('#vItens').addEventListener('change',vItemEv);
 $('#vParc').innerHTML=Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1}x</option>`).join('');
-function vTot(){const pag=$('#vPag').value;$('#vParcL').hidden=pag!=='Cartão de crédito';$('#vRecL').hidden=pag!=='Dinheiro';
+function vTot(){const pag=$('#vPag').value;$('#vParcL').hidden=pag!=='Cartão de crédito';$('#vRecL').hidden=pag!=='Dinheiro';$('#vVencL').hidden=!isFat(pag);
  const v={itens:vItens,desc:num($('#vDesc').value),pag,recebido:num($('#vRec').value),parc:+$('#vParc').value||1};
- $('#vTot').innerHTML=`<div><span>Subtotal</span><span>${esc(brl(subV(v)))}</span></div>${v.desc?`<div><span>Desconto</span><span>− ${esc(brl(v.desc))}</span></div>`:''}<div class="big"><span>Total</span><span>${esc(brl(totV(v)))}</span></div>${pag==='Cartão de crédito'&&v.parc>1?`<div class="muted"><span>${v.parc}x de</span><span>${esc(brl(totV(v)/v.parc))}</span></div>`:''}${pag==='Dinheiro'&&v.recebido?`<div><span>Troco</span><span><b>${esc(brl(Math.max(0,v.recebido-totV(v))))}</b></span></div>`:''}`}
-['vPag','vParc'].forEach(i=>$('#'+i).addEventListener('change',vTot));['vDesc','vRec'].forEach(i=>$('#'+i).addEventListener('input',vTot));
+ $('#vTot').innerHTML=`<div><span>Subtotal</span><span>${esc(brl(subV(v)))}</span></div>${v.desc?`<div><span>Desconto</span><span>− ${esc(brl(v.desc))}</span></div>`:''}<div class="big"><span>Total</span><span>${esc(brl(totV(v)))}</span></div>${pag==='Cartão de crédito'&&v.parc>1?`<div class="muted"><span>${v.parc}x de</span><span>${esc(brl(totV(v)/v.parc))}</span></div>`:''}${isFat(pag)?`<div class="muted"><span>Vencimento</span><span>${esc(dBR4($('#vVenc').value))}</span></div>`:''}${pag==='Dinheiro'&&v.recebido?`<div><span>Troco</span><span><b>${esc(brl(Math.max(0,v.recebido-totV(v))))}</b></span></div>`:''}`}
+['vPag','vParc'].forEach(i=>$('#'+i).addEventListener('change',vTot));
+let vVencMexido=false;$('#vVenc').addEventListener('input',()=>{vVencMexido=true});
+function vVencAuto(){if(!vVencMexido&&isFat($('#vPag').value))$('#vVenc').value=vencPadrao($('#vPag').value,$('#vData').value)}
+$('#vPag').addEventListener('change',vVencAuto);$('#vData').addEventListener('input',vVencAuto);['vDesc','vRec'].forEach(i=>$('#'+i).addEventListener('input',vTot));
 function abrirVenda(id,pre){editV=id||null;const v=id?S.v[id]:null;$('#dVt').textContent=(v?'Editar venda Nº '+numF(v):'Nova venda')+' · '+(v&&v.por||operador()||'');
  $('#vCli').value=v?(v.cliNome||''):(pre&&pre.cli||'');vItens=v?(v.itens||[]).map(i=>({nome:i.nome,qtd:i.qtd,preco:i.preco,tipo:i.tipo||'nova'})):(pre&&pre.itens)||[{nome:'',qtd:1,preco:0,tipo:'nova'}];
- $('#vPag').value=v?(['Pix','Dinheiro','Cartão de débito','Cartão de crédito'].includes(v.pag)?v.pag:'Outro'):'Pix';$('#vParc').value=String(v?v.parc||1:1);$('#vRec').value=v&&v.recebido?fin(v.recebido):'';
+ $('#vPag').value=v?(['Pix','Dinheiro','Cartão de débito','Cartão de crédito','Faturado semanal','Faturado mensal'].includes(v.pag)?v.pag:'Outro'):'Pix';$('#vParc').value=String(v?v.parc||1:1);$('#vRec').value=v&&v.recebido?fin(v.recebido):'';
  $('#vDesc').value=v?fin(v.desc):(pre&&pre.desc?fin(pre.desc):'');$('#vData').value=v?v.data:today();$('#vObs').value=v?v.obs||'':(pre&&pre.obs||'');$('#vEntrega').checked=!!(v&&v.entrega);$('#vDel').hidden=!v;
- vItensRender();cliInfo('v');$('#dV').showModal();if(!v)setTimeout(()=>$('#vItens .in').focus(),30)}
+ vVencMexido=!!(v&&v.venc);$('#vVenc').value=v&&v.venc?v.venc:'';vVencAuto();vItensRender();cliInfo('v');$('#dV').showModal();if(!v)setTimeout(()=>$('#vItens .in').focus(),30)}
 $('#fV').addEventListener('submit',e=>{e.preventDefault();const itens=vItens.map(i=>({nome:String(i.nome||'').trim(),qtd:Math.max(1,parseInt(i.qtd)||1),preco:r2(i.preco),tipo:i.tipo||'nova'})).filter(i=>i.nome);
  if(!itens.length){toast('Informe pelo menos um item');return}
  const c=$('#vCli').value.trim()?resolverCli('v'):null;const old=editV?S.v[editV]:null;const pag=$('#vPag').value;
  const v={...(old||{}),id:old?old.id:newId(),num:old?old.num:nextNum('v'),...snapCli(c),cliNome:c?c.nome:'',itens,desc:r2(num($('#vDesc').value)),frete:0,pag,parc:pag==='Cartão de crédito'?(+$('#vParc').value||1):1,
-  recebido:pag==='Dinheiro'?r2(num($('#vRec').value)):0,pdv:old?old.pdv||PDV.num:PDV.num,data:$('#vData').value||today(),obs:$('#vObs').value.trim(),entrega:$('#vEntrega').checked,status:'pago',criado:old?old.criado||Date.now():Date.now(),por:old?old.por||operador():operador()};
+  recebido:pag==='Dinheiro'?r2(num($('#vRec').value)):0,venc:isFat(pag)?($('#vVenc').value||vencPadrao(pag,$('#vData').value)):'',pdv:old?old.pdv||PDV.num:PDV.num,data:$('#vData').value||today(),obs:$('#vObs').value.trim(),entrega:$('#vEntrega').checked,status:'pago',criado:old?old.criado||Date.now():Date.now(),por:old?old.por||operador():operador()};
  put('v',v);$('#dV').close();toast(old?'Venda atualizada':'Venda Nº '+numF(v)+' — '+brl(totV(v)));verDoc('v',v.id);if(!old&&cfg.vendaImprimir)imprimirV(v)});
 
 /* ========== cliente ========== */
@@ -979,14 +985,14 @@ function docVendaT(v){const c=cliDe(v)||{};const end=endereco(c)||v.cliEnd||'';c
  +`<div class="tr th"><span>### DESCRICAO</span><span>QTD x VL UN&nbsp;&nbsp;VL ITEM</span></div><div class="tsep" style="margin:4px 0"></div>`
  +(v.itens||[]).map((i,n)=>`<div class="it"><div class="up">${String(n+1).padStart(3,'0')} ${esc(i.nome)}${i.tipo==='recond'?' (RECOND.)':''}</div><div class="tr"><span></span><span>${esc(n2(i.qtd))} UN x ${esc(n2(i.preco))}&nbsp;&nbsp;&nbsp;${esc(n2(i.preco*i.qtd))}</span></div></div>`).join('')
  +`<div class="tsep"></div><div class="tr"><span>SUBTOTAL:</span><span>${esc(n2(subV(v)))}</span></div>${+v.desc?`<div class="tr"><span>DESCONTO:</span><span>-${esc(n2(v.desc))}</span></div>`:''}<div class="tr tot"><span>TOTAL:</span><span>${esc(n2(totV(v)))}</span></div>
- <div class="tr up"><span>${esc(p)}(${esc(+v.parc||1)}x):</span><span>${esc(n2(+v.recebido&&p==='Dinheiro'?v.recebido:totV(v)))}</span></div>${trocoV(v)?`<div class="tr"><span>TROCO:</span><span>${esc(n2(trocoV(v)))}</span></div>`:''}`
+ <div class="tr up"><span>${esc(p)}${isFat(p)?'':'('+esc(+v.parc||1)+'x)'}:</span><span>${esc(n2(+v.recebido&&p==='Dinheiro'?v.recebido:totV(v)))}</span></div>${isFat(p)&&v.venc?`<div class="tr tot"><span>VENCIMENTO:</span><span>${esc(dBR4(v.venc))}</span></div>`:''}${trocoV(v)?`<div class="tr"><span>TROCO:</span><span>${esc(n2(trocoV(v)))}</span></div>`:''}`
  +(v.entrega&&end?`<div class="tsep"></div><div class="tc b">DADOS PARA ENTREGA</div><div class="up">Endereco: ${esc(end)}</div>${(c.tel||v.cliTel)?`<div>Telefone: ${esc(fmtTel(c.tel||v.cliTel))}</div>`:''}`:'')
  +(v.obs?`<div class="tsep"></div><div>${esc(v.obs)}</div>`:'')
  +`<div class="tsep"></div><div class="tr"><span>PDV No.: ${esc(v.pdv||'1')}</span><span>${v.por?'Operador: '+esc(v.por):''}</span></div><div class="tsep"></div>`+tFim(cfg.vendaRodape)}
 function docVendaA4(v){return cabec('RECIBO DE VENDA',v)+(v.cliNome?boxCli(v):'<div class="box"><div class="bt">Cliente</div><b>Consumidor</b></div>')+`<table><thead><tr><th style="width:8mm">#</th><th>Descrição</th><th>Tipo</th><th class="r">Qtd</th><th class="r">Valor unit.</th><th class="r">Total</th></tr></thead><tbody>${(v.itens||[]).map((i,n)=>`<tr><td>${n+1}</td><td>${esc(i.nome)}</td><td>${esc(tipoTxt(i)||'—')}</td><td class="r">${esc(i.qtd)}</td><td class="r">${esc(brl(i.preco))}</td><td class="r">${esc(brl(i.preco*i.qtd))}</td></tr>`).join('')}</tbody></table>
- <div class="tots"><div><span>Subtotal</span><span>${esc(brl(subV(v)))}</span></div>${+v.desc?`<div><span>Desconto</span><span>− ${esc(brl(v.desc))}</span></div>`:''}<div class="g"><span>TOTAL</span><span>${esc(brl(totV(v)))}</span></div><div><span>Pagamento</span><span>${esc(pagTxt(v))}</span></div>${trocoV(v)?`<div><span>Troco</span><span>${esc(brl(trocoV(v)))}</span></div>`:''}</div>
+ <div class="tots"><div><span>Subtotal</span><span>${esc(brl(subV(v)))}</span></div>${+v.desc?`<div><span>Desconto</span><span>− ${esc(brl(v.desc))}</span></div>`:''}<div class="g"><span>TOTAL</span><span>${esc(brl(totV(v)))}</span></div><div><span>Pagamento</span><span>${esc(pagTxt(v))}</span></div>${isFat(v.pag)&&v.venc?`<div><span>Vencimento</span><span>${esc(dBR4(v.venc))}</span></div>`:''}${trocoV(v)?`<div><span>Troco</span><span>${esc(brl(trocoV(v)))}</span></div>`:''}</div>
  ${v.obs?`<div class="box"><div class="bt">Observações</div>${esc(v.obs)}</div>`:''}${cfg.vendaRodape?`<p style="text-align:center;margin:14px 0 0">${esc(cfg.vendaRodape)}</p>`:''}<p style="text-align:center;font-size:11px;color:#666;margin-top:10px">Não é documento fiscal</p>`}
-function txtV(v){return[`*${cfg.loja}*`,`Venda Nº ${numF(v)} — ${dBR4(v.data)}`,...(v.cliNome?[`Cliente: ${v.cliNome}`]:[]),'',...(v.itens||[]).map(i=>`• ${i.qtd}x ${i.nome}${i.tipo==='recond'?' (recondicionada)':''} — ${brl(i.preco*i.qtd)}`),'',...(+v.desc?[`Desconto: − ${brl(v.desc)}`]:[]),`*Total: ${brl(totV(v))}*`,`Pagamento: ${pagTxt(v)}`,'',cfg.vendaRodape||''].join('\n').trim()}
+function txtV(v){return[`*${cfg.loja}*`,`Venda Nº ${numF(v)} — ${dBR4(v.data)}`,...(v.cliNome?[`Cliente: ${v.cliNome}`]:[]),'',...(v.itens||[]).map(i=>`• ${i.qtd}x ${i.nome}${i.tipo==='recond'?' (recondicionada)':''} — ${brl(i.preco*i.qtd)}`),'',...(+v.desc?[`Desconto: − ${brl(v.desc)}`]:[]),`*Total: ${brl(totV(v))}*`,`Pagamento: ${v.pag}${(+v.parc||1)>1?' '+v.parc+'x':''}`,...(isFat(v.pag)&&v.venc?[`Vencimento: *${dBR4(v.venc)}*`]:[]),'',cfg.vendaRodape||''].join('\n').trim()}
 function txtG(g){return[`*${cfg.loja}*`,`Certificado de garantia Nº ${numF(g)}`,`Cliente: ${g.cliNome}`,`Data da compra: ${dBR4(g.data)}`,'',...g.itens.map(i=>`• ${i.qtd>1?i.qtd+'x ':''}${i.nome}${tipoTxt(i)?' ('+tipoTxt(i).toLowerCase()+')':''}${i.serie?' — série '+i.serie:''}\n   Garantia de ${prazoTxt(prazoI(g,i))}, válida até *${dBR4(vencI(g,i))}*`),'','Guarde esta mensagem: ela comprova a sua garantia.'].join('\n')}
 function txtO(o){return[`*${cfg.loja}*`,`Orçamento Nº ${numF(o)} — ${dBR4(o.data)}`,...(o.titulo?[`*${o.titulo}*`]:[]),`Cliente: ${o.cliNome}`,'',...o.itens.map(i=>`• ${i.qtd}x ${i.nome} — ${brl(i.preco*i.qtd)}`),'',...(o.desc?[`Desconto: − ${brl(o.desc)}`]:[]),`*Total: ${brl(totO(o))}*`,`Válido até ${dBR4(validO(o))}`,...(o.prazoEnt?[`Prazo: ${o.prazoEnt}`]:[]),...(o.cond?[`Pagamento: ${o.cond}`]:[])].join('\n')}
 let docAtual=null;
@@ -1063,7 +1069,7 @@ document.addEventListener('click',e=>{
  case'delVForm':{const x=S.v[editV];if(x)confirmar(`Excluir a venda Nº ${numF(x)} de ${brl(totV(x))}?`,()=>{$('#dV').close();del('v',x.id);toast('Venda excluída')});break}
  case'orcParaVenda':{const o=S.o[id];if(!o)break;if(o.status!=='aprovado')put('o',{...o,status:'aprovado'});$('#dDoc').close();abrirVenda(null,{cli:o.cliNome,itens:o.itens.map(i=>{const p=prodByName(i.nome);return{nome:i.nome,qtd:i.qtd,preco:i.preco,tipo:(p&&p.tipo)||'nova'}}),desc:o.desc,obs:o.titulo||''});break}
  case'vendaParaGar':{const v=S.v[id];if(!v)break;$('#dDoc').close();abrirGar(null,{cli:v.cliNome,itens:(v.itens||[]).map(i=>({nome:i.nome,qtd:i.qtd,serie:'',tipo:i.tipo||'nova'})),valor:totV(v),ref:'Venda '+numF(v)});break}
- case'csvV':baixar('vendas-'+stamp()+'.csv',csv(['Nº','Data','Cliente','CPF/CNPJ','Itens','Pagamento','Desconto','Total','Operador','PDV','Observação'],Object.values(S.v).sort(byRecent).map(v=>[numF(v),dBR4(v.data),v.cliNome||'Consumidor',fmtDoc(v.cliDoc),itensTxt(v),pagTxt(v),n2(v.desc),n2(totV(v)),v.por||'',v.pdv||'',v.obs||''])));break;
+ case'csvV':baixar('vendas-'+stamp()+'.csv',csv(['Nº','Data','Cliente','CPF/CNPJ','Itens','Pagamento','Vencimento','Desconto','Total','Operador','PDV','Observação'],Object.values(S.v).sort(byRecent).map(v=>[numF(v),dBR4(v.data),v.cliNome||'Consumidor',fmtDoc(v.cliDoc),itensTxt(v),(v.pag||'')+((+v.parc||1)>1?' '+v.parc+'x':''),dBR4(v.venc),n2(v.desc),n2(totV(v)),v.por||'',v.pdv||'',v.obs||''])));break;
  case'novaGar':$$('dialog[open]').forEach(x=>{if(x.id==='dM')x.close()});abrirGar();break;
  case'novoOrc':$$('dialog[open]').forEach(x=>{if(x.id==='dM')x.close()});abrirOrc();break;
  case'novoCli':$$('dialog[open]').forEach(x=>{if(x.id==='dM')x.close()});cliVolta=null;abrirCli();break;
