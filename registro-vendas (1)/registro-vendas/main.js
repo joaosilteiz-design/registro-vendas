@@ -49,7 +49,7 @@ ipcMain.handle('rv-imprimir', (e, o) => new Promise((resolve) => {
     printBackground: true,
     deviceName: typeof o.impressora === 'string' ? o.impressora : '',
     margins: { marginType: papel === 'a4' ? 'default' : 'none' },
-    pageSize: papel === 'a4' ? 'A4' : { width: Number(papel) * 1000, height: Math.round(alturaPx * 25400 / 96) + 2000 }
+    pageSize: papel === 'a4' ? 'A4' : { width: Math.round((Number(o.larguraMm) >= 40 && Number(o.larguraMm) <= 80 ? Number(o.larguraMm) : (papel === '58' ? 48 : 72)) * 1000), height: Math.round(alturaPx * 25400 / 96) + 2000 }
   };
   if (!opts.deviceName) delete opts.deviceName;
   e.sender.print(opts, (ok, erro) => resolve({ ok, erro: erro || '' }));
@@ -70,12 +70,13 @@ ipcMain.handle('rv-pdf', async (e, o) => {
 });
 
 const telas = [
-  ['Início', 'inicio'], ['Garantias', 'garantias'], ['Orçamentos', 'orcamentos'], ['Clientes', 'clientes'],
+  ['Início', 'inicio'], ['Vendas', 'vendas'], ['Garantias', 'garantias'], ['Orçamentos', 'orcamentos'], ['Clientes', 'clientes'],
   ['Produtos', 'produtos'], ['Ajustes', 'ajustes']
 ];
 
 Menu.setApplicationMenu(Menu.buildFromTemplate([
   { label: 'Arquivo', submenu: [
+    { label: 'Nova venda', accelerator: 'CmdOrCtrl+N', click: () => cmd('novaVenda') },
     { label: 'Nova garantia', accelerator: 'CmdOrCtrl+G', click: () => cmd('novaGar') },
     { label: 'Novo orçamento', accelerator: 'CmdOrCtrl+O', click: () => cmd('novoOrc') },
     { label: 'Novo cliente', accelerator: 'CmdOrCtrl+K', click: () => cmd('novoCli') },
