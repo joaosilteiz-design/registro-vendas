@@ -380,7 +380,7 @@ details.termos textarea{margin-top:10px;font-size:14px}
 <div class="app">
  <aside class="side">
   <div class="brand"><span id="brand">Minha Loja</span><small>Vendas, garantias e orçamentos</small></div>
-  <button class="btn pri newv" data-act="novaVenda"><svg class="i"><use href="#i-plus"/></svg>Nova venda</button>
+  <button class="btn pri newv" data-act="novaVenda" title="Atalho: F10"><svg class="i"><use href="#i-plus"/></svg>Nova venda <small style="opacity:.75;font-weight:500">F10</small></button>
   <button class="btn newv3" data-act="novaGar"><svg class="i"><use href="#i-plus"/></svg>Nova garantia</button>
   <button class="btn newv2" data-act="novoOrc"><svg class="i"><use href="#i-plus"/></svg>Novo orçamento</button>
   <nav id="sideNav"></nav>
@@ -663,7 +663,7 @@ function dlists(){$('#dlCli').innerHTML=Object.values(S.c).sort((a,b)=>String(a.
 function render(){const k=VIEWS[ui.view]?ui.view:'inicio';const V=VIEWS[k];
  if(shellOf!==k){shellOf=k;$('#pgT').textContent=V.t;$('#vt').innerHTML=SH[k]?SH[k]():'';$('#topAct').innerHTML=TA[k]?TA[k]():'';document.title=V.t+' · '+cfg.loja}
  $('#brand').textContent=cfg.loja;BD[k]();navUI();dlists()}
-const TA={vendas:()=>`<button class="btn pri" data-act="novaVenda">${ic('plus')}Nova venda</button>`,garantias:()=>`<button class="btn pri" data-act="novaGar">${ic('plus')}Nova garantia</button>`,orcamentos:()=>`<button class="btn pri" data-act="novoOrc">${ic('plus')}Novo orçamento</button>`,clientes:()=>`<button class="btn pri" data-act="novoCli">${ic('plus')}Novo cliente</button>`,produtos:()=>`<button class="btn pri" data-act="novoProd">${ic('plus')}Novo produto</button>`};
+const TA={vendas:()=>`<button class="btn pri" data-act="novaVenda" title="Atalho: F10">${ic('plus')}Nova venda (F10)</button>`,garantias:()=>`<button class="btn pri" data-act="novaGar">${ic('plus')}Nova garantia</button>`,orcamentos:()=>`<button class="btn pri" data-act="novoOrc">${ic('plus')}Novo orçamento</button>`,clientes:()=>`<button class="btn pri" data-act="novoCli">${ic('plus')}Novo cliente</button>`,produtos:()=>`<button class="btn pri" data-act="novoProd">${ic('plus')}Novo produto</button>`};
 
 /* ========== telas ========== */
 const SH={},BD={};
@@ -1103,6 +1103,7 @@ document.addEventListener('click',e=>{
  case'csvO':baixar('orcamentos-'+stamp()+'.csv',csv(['Nº','Data','Título','Cliente','CPF/CNPJ','Itens','Desconto','Total','Válido até','Situação'],Object.values(S.o).sort(byRecent).map(o=>[numF(o),dBR4(o.data),o.titulo||'',o.cliNome,fmtDoc(o.cliDoc),itensTxt(o),n2(o.desc),n2(totO(o)),dBR4(validO(o)),sitO(o).t])));break;
  case'csvC':baixar('clientes-'+stamp()+'.csv',csv(['Nome','CPF/CNPJ','Telefone','E-mail','Nascimento','CEP','Rua','Número','Complemento','Bairro','Cidade','UF','Observação'],Object.values(S.c).sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR')).map(c=>[c.nome,fmtDoc(c.doc),fmtTel(c.tel),c.email,dBR4(c.nasc),fmtCep(c.cep),c.rua,c.num,c.comp,c.bairro,c.cidade,c.uf,c.obs])));break;
  }});
+addEventListener('keydown',e=>{if(e.key==='F10'){e.preventDefault();if(!window.rvDesktop&&window.__cmd)window.__cmd('novaVenda');return}});
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)||e.altKey||document.querySelector('dialog[open]')||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
  if(e.key==='v'){e.preventDefault();abrirVenda()}else if(e.key==='g'){e.preventDefault();abrirGar()}else if(e.key==='o'){e.preventDefault();abrirOrc()}});
 
@@ -1188,7 +1189,7 @@ async function sair(){const n=pend();confirmar(n?`Ainda há ${n} alteraç${n>1?'
   if(chan){sb.removeChannel(chan);chan=null}try{localStorage.removeItem(OUTK());localStorage.removeItem(CACHEK());localStorage.removeItem('rv-ultima-loja')}catch(e){}
   await sb.auth.signOut().catch(()=>{});loja=null;user=null;outbox={};for(const k in KEYS)S[k]={};$$('dialog[open]').forEach(x=>x.close());mostrarAuth('login')},{title:'Sair da conta',btn:'Sair'})}
 window.__toast=t=>toast(t);
-window.__cmd=c=>{if(!loja)return;$$('dialog[open]').forEach(x=>x.close());if(c==='novaVenda')abrirVenda();else if(c==='novaGar')abrirGar();else if(c==='novoOrc')abrirOrc();else if(c==='novoCli')abrirCli();else if(c==='novoProd')abrirProd();else if(c==='backup')baixar('backup-'+nomeArq(cfg.loja)+'-'+stamp()+'.json',JSON.stringify(backupObj()));else if(VIEWS[c])go(c)};
+window.__cmd=c=>{if(!loja)return;const formAberto=$$('dialog[open]').find(x=>['dV','dG','dO','dC','dP','dK'].includes(x.id));if(formAberto){if(formAberto.id!=='dV'||c!=='novaVenda')toast('Termine ou feche o formulário aberto antes');return}$$('dialog[open]').forEach(x=>x.close());if(c==='novaVenda')abrirVenda();else if(c==='novaGar')abrirGar();else if(c==='novoOrc')abrirOrc();else if(c==='novoCli')abrirCli();else if(c==='novoProd')abrirProd();else if(c==='backup')baixar('backup-'+nomeArq(cfg.loja)+'-'+stamp()+'.json',JSON.stringify(backupObj()));else if(VIEWS[c])go(c)};
 /* ========== início ========== */
 {const h=location.hash.slice(1);if(VIEWS[h])ui.view=h}
 $('#aLogo').src=desenhaIcone();
