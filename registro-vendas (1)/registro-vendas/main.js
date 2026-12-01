@@ -32,6 +32,13 @@ function criarJanela() {
   win.webContents.on('will-navigate', (e, url) => {
     if (!url.startsWith('file://')) { e.preventDefault(); if (/^https:\/\//i.test(url)) shell.openExternal(url); }
   });
+  // F10 = nova venda (no Windows o F10 normalmente ativa o menu; aqui ele é capturado antes)
+  win.webContents.on('before-input-event', (e, input) => {
+    if (input.type === 'keyDown' && input.key === 'F10' && !input.alt && !input.control && !input.meta) {
+      e.preventDefault();
+      cmd('novaVenda');
+    }
+  });
   win.on('closed', () => { win = null; });
 }
 
@@ -76,7 +83,7 @@ const telas = [
 
 Menu.setApplicationMenu(Menu.buildFromTemplate([
   { label: 'Arquivo', submenu: [
-    { label: 'Nova venda', accelerator: 'F10', click: () => cmd('novaVenda') },
+    { label: 'Nova venda', accelerator: 'F10', registerAccelerator: false, click: () => cmd('novaVenda') },
     { label: 'Nova garantia', accelerator: 'CmdOrCtrl+G', click: () => cmd('novaGar') },
     { label: 'Novo orçamento', accelerator: 'CmdOrCtrl+O', click: () => cmd('novoOrc') },
     { label: 'Novo cliente', accelerator: 'CmdOrCtrl+K', click: () => cmd('novoCli') },
