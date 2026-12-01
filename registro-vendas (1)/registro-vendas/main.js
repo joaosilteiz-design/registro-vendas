@@ -76,7 +76,7 @@ const telas = [
 
 Menu.setApplicationMenu(Menu.buildFromTemplate([
   { label: 'Arquivo', submenu: [
-    { label: 'Nova venda', accelerator: 'CmdOrCtrl+N', click: () => cmd('novaVenda') },
+    { label: 'Nova venda', accelerator: 'F10', click: () => cmd('novaVenda') },
     { label: 'Nova garantia', accelerator: 'CmdOrCtrl+G', click: () => cmd('novaGar') },
     { label: 'Novo orçamento', accelerator: 'CmdOrCtrl+O', click: () => cmd('novoOrc') },
     { label: 'Novo cliente', accelerator: 'CmdOrCtrl+K', click: () => cmd('novoCli') },
