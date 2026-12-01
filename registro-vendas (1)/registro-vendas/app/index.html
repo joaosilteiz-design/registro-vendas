@@ -231,7 +231,7 @@ label.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15p
 .seg button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 4px rgb(0 0 0/.12)}
 .amsg{font-size:14px;margin:12px 0 0;color:var(--muted)}.amsg.err{color:var(--brick)}.amsg.ok{color:var(--ok)}
 .codebox{font-size:26px;font-weight:800;letter-spacing:.12em;background:var(--panel2);border-radius:10px;padding:8px 14px;display:inline-block}
-#printArea{position:absolute;left:-10000px;top:0;background:#fff;color:#000;font:12.5px/1.35 Arial,Helvetica,sans-serif;padding:2mm 3mm;box-sizing:border-box}
+#printArea{position:absolute;left:-10000px;top:0;background:#fff;color:#000;font:12.5px/1.35 Arial,Helvetica,sans-serif;padding:1mm 4mm;box-sizing:border-box}
 #printArea .c{text-align:center}#printArea .b{font-weight:700}#printArea .big{font-size:17px;font-weight:800}
 #printArea .loja{font-size:16px;font-weight:800;text-align:center;line-height:1.2}
 #printArea hr{border:0;border-top:1px dashed #000;margin:5px 0}
@@ -478,7 +478,7 @@ const opts=(arr,sel)=>arr.map(x=>`<option value="${esc(x)}"${x===sel?' selected'
 const ic=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
 
 /* ========== estado ========== */
-const DEF={loja:'Minha Loja',tel:'',rodape:'Obrigado pela preferência!',meta:0,minPadrao:1,lojaDoc:'',lojaEnd:'',notaPapel:'80',notaAuto:false,notaDireto:true,notaImpressora:'',
+const DEF={loja:'Minha Loja',tel:'',rodape:'Obrigado pela preferência!',meta:0,minPadrao:1,lojaDoc:'',lojaEnd:'',notaPapel:'80',notaAuto:false,notaDireto:true,notaImpressora:'',notaMargem:'',
  pags:['Pix','Dinheiro','Cartão de débito','Cartão de crédito','Fiado','Outro'],
  taxas:{'Pix':0,'Dinheiro':0,'Cartão de débito':1.99,'Cartão de crédito':4.99,'Fiado':0,'Outro':0},
  despCats:['Material / mercadoria','Embalagem','Frete e envio','Anúncios','Aluguel','Taxas e impostos','Outros']};
@@ -792,6 +792,8 @@ SH.ajustes=()=>`<div class="cols2" style="margin-top:12px">
   <div class="ch" style="margin-top:18px"><h2>Notinha (impressão)</h2><button type="button" class="btn sm" data-act="notaTeste">Imprimir teste</button></div>
   <div class="g2"><label><span>Papel</span><select id="cfPapel"><option value="80"${cfg.notaPapel==='80'?' selected':''}>Bobina térmica 80 mm</option><option value="58"${cfg.notaPapel==='58'?' selected':''}>Bobina térmica 58 mm</option><option value="a4"${cfg.notaPapel==='a4'?' selected':''}>Folha A4 (impressora comum)</option></select></label>
   <label><span>Impressora</span><select id="cfImp"><option value="">Padrão do Windows</option>${cfg.notaImpressora?`<option value="${esc(cfg.notaImpressora)}" selected>${esc(cfg.notaImpressora)}</option>`:''}</select></label></div>
+  <label><span>Margem lateral da notinha (mm)</span><input id="cfMarg" inputmode="decimal" placeholder="Automática (4 mm na bobina de 80 mm, área útil de 72 mm)" value="${esc(cfg.notaMargem)}"></label>
+  <p class="hint" style="margin-top:-6px">Bobina de 80 mm (±0,5 mm), rolo de até 110 mm de diâmetro. Se o texto sair cortado nas laterais, aumente a margem; se sobrar muito espaço, diminua.</p>
   <label class="chk"><input type="checkbox" id="cfDireto"${cfg.notaDireto?' checked':''}> Imprimir direto, sem abrir a janela de impressão</label>
   <label class="chk"><input type="checkbox" id="cfAuto"${cfg.notaAuto?' checked':''}> Imprimir a notinha sozinho ao salvar cada venda</label>
   <div class="ch" style="margin-top:18px"><h2>Formas de pagamento e taxas</h2></div>
@@ -938,7 +940,7 @@ function notaHTML(v){const hr='<hr>',dt=v.criado?new Date(v.criado):null,hora=dt
  ${v.obs?`${hr}<div>${esc(v.obs)}</div>`:''}${hr}${cfg.rodape?`<div class="c">${esc(cfg.rodape)}</div>`:''}<div class="c sm" style="margin-top:4px">Não é documento fiscal</div><div style="height:6mm"></div>`}
 let imprimindo=false;
 async function imprimirNota(v,silencioso){if(!v||imprimindo)return;imprimindo=true;const a=$('#printArea'),papel=cfg.notaPapel||'80';
- a.className=papel==='a4'?'a4':'';a.style.width=papel==='a4'?'120mm':papel+'mm';a.innerHTML=notaHTML(v);
+ a.className=papel==='a4'?'a4':'';a.style.width=papel==='a4'?'120mm':papel+'mm';{const auto=papel==='58'?5:4;let mg=num(cfg.notaMargem);if(!(mg>=0&&mg<=15)||String(cfg.notaMargem||'').trim()==='')mg=auto;a.style.padding=papel==='a4'?'0':`1mm ${mg}mm`}a.innerHTML=notaHTML(v);
  $('#pageStyle').textContent=papel==='a4'?'@page{size:A4;margin:12mm}':`@page{size:${papel}mm auto;margin:0}`;
  document.body.classList.add('printing');await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
  try{if(window.rvDesktop){const r=await rvDesktop.imprimir({papel,alturaPx:Math.ceil(a.getBoundingClientRect().height),silent:!!cfg.notaDireto,impressora:cfg.notaImpressora||''});
@@ -1027,7 +1029,7 @@ document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.
 document.addEventListener('submit',e=>{if(e.target.id!=='fCfg')return;e.preventDefault();
  const pags=[],taxas={};$$('#cfPags .pgrow').forEach(r=>{const n=r.querySelector('.pgN').value.trim();if(n&&!pags.includes(n)){pags.push(n);taxas[n]=Math.max(0,num(r.querySelector('.pgT').value))}});
  if(!pags.length){toast('Mantenha pelo menos uma forma de pagamento');return}
- cfg={...cfg,loja:$('#cfLoja').value.trim()||'Minha Loja',tel:$('#cfTel').value.trim(),meta:r2(num($('#cfMeta').value)),rodape:$('#cfRod').value.trim(),lojaDoc:$('#cfDoc').value.trim(),lojaEnd:$('#cfEnd').value.trim(),notaPapel:$('#cfPapel').value,notaImpressora:$('#cfImp').value,notaDireto:$('#cfDireto').checked,notaAuto:$('#cfAuto').checked,minPadrao:Math.max(0,parseInt($('#cfMin').value)||0),pags,taxas,despCats:$('#cfDesp').value.split(',').map(s=>s.trim()).filter(Boolean)};
+ cfg={...cfg,loja:$('#cfLoja').value.trim()||'Minha Loja',tel:$('#cfTel').value.trim(),meta:r2(num($('#cfMeta').value)),rodape:$('#cfRod').value.trim(),lojaDoc:$('#cfDoc').value.trim(),lojaEnd:$('#cfEnd').value.trim(),notaPapel:$('#cfPapel').value,notaMargem:$('#cfMarg').value.trim(),notaImpressora:$('#cfImp').value,notaDireto:$('#cfDireto').checked,notaAuto:$('#cfAuto').checked,minPadrao:Math.max(0,parseInt($('#cfMin').value)||0),pags,taxas,despCats:$('#cfDesp').value.split(',').map(s=>s.trim()).filter(Boolean)};
  if(!cfg.despCats.length)cfg.despCats=DEF.despCats.slice();putCfg();toast('Ajustes salvos')});
 document.addEventListener('click',e=>{
  const g=e.target.closest('[data-go]');if(g){const d=g.closest('dialog');if(d)d.close();go(g.dataset.go);return}
