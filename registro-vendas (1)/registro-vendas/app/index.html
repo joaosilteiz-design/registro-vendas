@@ -582,7 +582,7 @@ const TERMOS_PADRAO=`1. Esta garantia cobre defeitos de fabricação das peças 
 const DEF={loja:'Minha Loja',tel:'',lojaDoc:'',lojaIE:'',lojaEnd:'',lojaEmail:'',logo:'',
  garNovaP:6,garNovaU:'meses',garRecP:3,garRecU:'meses',termos:TERMOS_PADRAO,
  orcValidade:7,vendaImprimir:true,vendaRodape:'Obrigado pela preferência! Volte sempre.',orcCond:'À vista no Pix ou dinheiro, ou no cartão.',orcPrazo:'',orcRodape:'',
- notaPapel:'80',notaDireto:true,notaImpressora:'',notaMargem:''};
+ notaPapel:'80',notaVias:2,notaDireto:true,notaImpressora:'',notaMargem:''};
 let cfg=JSON.parse(JSON.stringify(DEF));
 const S={p:{},c:{},o:{},g:{},v:{}};
 const KEYS={p:'produtos',c:'clientes',o:'orcamentos',g:'garantias',v:'vendas'};
@@ -778,6 +778,7 @@ SH.ajustes=()=>`<div class="cols2" style="margin-top:12px">
   <div class="g2"><label><span>Papel</span><select id="cfPapel"><option value="80"${cfg.notaPapel==='80'?' selected':''}>Bobina térmica 80 mm</option><option value="58"${cfg.notaPapel==='58'?' selected':''}>Bobina térmica 58 mm</option><option value="a4"${cfg.notaPapel==='a4'?' selected':''}>Folha A4</option></select></label>
   <label><span>Impressora</span><select id="cfImp"><option value="">Padrão do Windows</option>${cfg.notaImpressora?`<option value="${esc(cfg.notaImpressora)}" selected>${esc(cfg.notaImpressora)}</option>`:''}</select></label></div>
   <label><span>Margem lateral na bobina (mm)</span><input id="cfMarg" inputmode="decimal" value="${esc(cfg.notaMargem)}" placeholder="Automática: 2 mm (a bobina de 80 mm imprime 72 mm)"></label>
+  <label><span>Vias por impressão</span><select id="cfVias"><option value="1"${+cfg.notaVias===1?' selected':''}>1 via</option><option value="2"${+cfg.notaVias===2?' selected':''}>2 vias (cliente e loja)</option><option value="3"${+cfg.notaVias===3?' selected':''}>3 vias</option></select></label>
   <label class="chk"><input type="checkbox" id="cfDireto"${cfg.notaDireto?' checked':''}> Imprimir direto, sem abrir a janela de impressão</label>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn pri">Salvar ajustes</button><button type="button" class="btn" data-act="notaTeste">Imprimir teste</button></div>
  </form>
@@ -993,15 +994,19 @@ function verDoc(k,id){const x=S[k][id];if(!x)return;docAtual={k,id};$('#dCV').op
 
 /* ========== impressão e PDF ========== */
 let imprimindo=false;
-async function imprimir(html,papel,pdfNome){if(imprimindo)return;imprimindo=true;const a=$('#printArea');
+const VIAS=['1ª VIA - CLIENTE','2ª VIA - LOJA','3ª VIA - ARQUIVO'];
+async function imprimir(html0,papel,pdfNome){if(imprimindo)return;imprimindo=true;const a=$('#printArea');
+ const nV=pdfNome?1:Math.min(3,Math.max(1,parseInt(cfg.notaVias)||1));
+ const rotulo=i=>nV<2?'':(papel==='a4'?`<div style="text-align:right;font-size:11px;font-weight:700;color:#555;margin:-6px 0 8px">${VIAS[i]}</div>`:`<div class="tc b">${VIAS[i]}</div><div class="tsep"></div>`);
+ let html=rotulo(0)+html0;
  if(papel==='a4'){a.className='doc a4';a.style.width='182mm';a.style.padding='0';$('#pageStyle').textContent='@page{size:A4;margin:14mm}'}
  else{const larg=papel==='58'?48:72;let mg=num(cfg.notaMargem);if(String(cfg.notaMargem||'').trim()===''||!(mg>=0&&mg<=15))mg=2;a.className='doc t';a.style.width=larg+'mm';a.style.padding=`6mm ${mg}mm 0`;$('#pageStyle').textContent=`@page{size:${larg}mm auto;margin:0}`}
  a.innerHTML=html;document.body.classList.add('printing');await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
  try{if(pdfNome){if(window.rvDesktop&&rvDesktop.pdf){const r=await rvDesktop.pdf({nome:pdfNome});if(r&&r.ok)toast('PDF salvo'+(r.caminho?': '+r.caminho:''));else if(r&&r.erro)toast('Não foi possível salvar o PDF: '+r.erro)}
    else{toast('Na janela que abrir, escolha “Salvar como PDF”');window.print()}}
-  else if(window.rvDesktop){const r=await rvDesktop.imprimir({papel,larguraMm:papel==='58'?48:papel==='a4'?0:72,alturaPx:Math.ceil(a.getBoundingClientRect().height),silent:!!cfg.notaDireto,impressora:cfg.notaImpressora||''});
-   if(r&&!r.ok&&r.erro&&!/cancel/i.test(r.erro))toast('Não foi possível imprimir: '+r.erro);else if(r&&r.ok&&cfg.notaDireto)toast('Enviado para a impressora')}
-  else window.print()}
+  else if(window.rvDesktop){for(let i=0;i<nV;i++){if(i){a.innerHTML=rotulo(i)+html0;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))}const r=await rvDesktop.imprimir({papel,larguraMm:papel==='58'?48:papel==='a4'?0:72,alturaPx:Math.ceil(a.getBoundingClientRect().height),silent:!!cfg.notaDireto,impressora:cfg.notaImpressora||''});
+   if(r&&!r.ok){if(r.erro&&!/cancel/i.test(r.erro))toast('Não foi possível imprimir: '+r.erro);break}}if(cfg.notaDireto)toast(nV>1?nV+' vias enviadas para a impressora':'Enviado para a impressora')}
+  else{if(nV>1)a.innerHTML=Array.from({length:nV},(_,i)=>rotulo(i)+html0).join('<div style="break-after:page;page-break-after:always;height:8mm"></div>');window.print()}}
  catch(e){toast('Não foi possível imprimir')}finally{document.body.classList.remove('printing');imprimindo=false}}
 function imprimirG(g){const p=cfg.notaPapel||'80';imprimir(p==='a4'?docGarA4(g):docGarT(g),p)}
 function imprimirV(v){const p=cfg.notaPapel||'80';imprimir(p==='a4'?docVendaA4(v):docVendaT(v),p)}
@@ -1033,7 +1038,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='fCfg')return;e.preventD
  cfg={...cfg,loja:$('#cfLoja').value.trim()||'Minha Loja',lojaDoc:$('#cfDoc').value.trim(),tel:$('#cfTel').value.trim(),lojaEnd:$('#cfEnd').value.trim(),lojaEmail:$('#cfEmail').value.trim(),
   logo:logoTmp!==null?logoTmp:cfg.logo,garNovaP:Math.max(1,parseInt($('#cfNP').value)||6),garNovaU:$('#cfNU').value,garRecP:Math.max(1,parseInt($('#cfRP').value)||3),garRecU:$('#cfRU').value,lojaIE:$('#cfIE').value.trim(),termos:$('#cfTermos').value.trim()||TERMOS_PADRAO,
   orcValidade:Math.max(1,parseInt($('#cfOV').value)||7),orcPrazo:$('#cfOP').value.trim(),orcCond:$('#cfOC').value.trim(),orcRodape:$('#cfOR').value.trim(),
-  vendaRodape:$('#cfVR').value.trim(),vendaImprimir:$('#cfVI').checked,notaPapel:$('#cfPapel').value,notaImpressora:$('#cfImp').value,notaMargem:$('#cfMarg').value.trim(),notaDireto:$('#cfDireto').checked};
+  vendaRodape:$('#cfVR').value.trim(),vendaImprimir:$('#cfVI').checked,notaPapel:$('#cfPapel').value,notaVias:parseInt($('#cfVias').value)||2,notaImpressora:$('#cfImp').value,notaMargem:$('#cfMarg').value.trim(),notaDireto:$('#cfDireto').checked};
  logoTmp=null;putCfg();toast('Ajustes salvos')});
 document.addEventListener('click',e=>{
  const g=e.target.closest('[data-go]');if(g){const d=g.closest('dialog');if(d)d.close();go(g.dataset.go);return}
