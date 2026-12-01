@@ -1,6 +1,7 @@
-// Ponte segura entre a página do app e o Windows (só impressão).
+// Ponte segura entre a página do app e o Windows (impressão e PDF).
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('rvDesktop', {
   impressoras: () => ipcRenderer.invoke('rv-impressoras'),
-  imprimir: (opcoes) => ipcRenderer.invoke('rv-imprimir', opcoes)
+  imprimir: (opcoes) => ipcRenderer.invoke('rv-imprimir', opcoes),
+  pdf: (opcoes) => ipcRenderer.invoke('rv-pdf', opcoes)
 });

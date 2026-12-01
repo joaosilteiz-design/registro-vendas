@@ -2,6 +2,7 @@
 const { app, BrowserWindow, Menu, shell, dialog, ipcMain } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
+const fs = require('fs');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
@@ -54,17 +55,31 @@ ipcMain.handle('rv-imprimir', (e, o) => new Promise((resolve) => {
   e.sender.print(opts, (ok, erro) => resolve({ ok, erro: erro || '' }));
 }));
 
+// ===== Salvar PDF (orçamento / garantia) =====
+ipcMain.handle('rv-pdf', async (e, o) => {
+  try {
+    const w = BrowserWindow.fromWebContents(e.sender);
+    const nome = String((o && o.nome) || 'documento.pdf').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120);
+    const dados = await e.sender.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true });
+    const r = await dialog.showSaveDialog(w, { title: 'Salvar PDF', defaultPath: path.join(app.getPath('documents'), nome.endsWith('.pdf') ? nome : nome + '.pdf'), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+    if (r.canceled || !r.filePath) return { ok: false, erro: '' };
+    fs.writeFileSync(r.filePath, dados);
+    shell.openPath(r.filePath).catch(() => {});
+    return { ok: true, caminho: r.filePath };
+  } catch (err) { return { ok: false, erro: String(err && err.message || err) }; }
+});
+
 const telas = [
-  ['Início', 'inicio'], ['Vendas', 'vendas'], ['Estoque', 'estoque'], ['Clientes', 'clientes'],
-  ['A receber', 'receber'], ['Despesas', 'despesas'], ['Relatórios', 'relatorios'], ['Ajustes', 'ajustes']
+  ['Início', 'inicio'], ['Garantias', 'garantias'], ['Orçamentos', 'orcamentos'], ['Clientes', 'clientes'],
+  ['Produtos', 'produtos'], ['Ajustes', 'ajustes']
 ];
 
 Menu.setApplicationMenu(Menu.buildFromTemplate([
   { label: 'Arquivo', submenu: [
-    { label: 'Nova venda', accelerator: 'CmdOrCtrl+N', click: () => cmd('novaVenda') },
-    { label: 'Nova peça', accelerator: 'CmdOrCtrl+Shift+N', click: () => cmd('novaPeca') },
-    { label: 'Novo cliente', click: () => cmd('novoCli') },
-    { label: 'Nova despesa', click: () => cmd('novaDesp') },
+    { label: 'Nova garantia', accelerator: 'CmdOrCtrl+G', click: () => cmd('novaGar') },
+    { label: 'Novo orçamento', accelerator: 'CmdOrCtrl+O', click: () => cmd('novoOrc') },
+    { label: 'Novo cliente', accelerator: 'CmdOrCtrl+K', click: () => cmd('novoCli') },
+    { label: 'Novo produto', click: () => cmd('novoProd') },
     { type: 'separator' },
     { label: 'Baixar backup', click: () => cmd('backup') },
     { type: 'separator' },
