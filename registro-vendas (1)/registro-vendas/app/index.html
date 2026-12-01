@@ -630,7 +630,11 @@ const subV=v=>(v.itens||[]).reduce((s,i)=>s+(+i.preco||0)*(+i.qtd||0),0);
 const totV=v=>Math.max(0,r2(subV(v)-(+v.desc||0)+(+v.frete||0)));
 const trocoV=v=>v.pag==='Dinheiro'&&+v.recebido>totV(v)?r2(+v.recebido-totV(v)):0;
 const isFat=p=>/^Faturado/.test(p||'');
-const vencPadrao=(pag,data)=>addD(data||today(),pag==='Faturado semanal'?7:30);
+const FERIADOS=['01-01','04-21','05-01','09-07','10-12','11-02','11-15','11-20','12-25'];
+const diaUtil=s=>{const d=pD(s).getDay();return d!==0&&d!==6&&!FERIADOS.includes(s.slice(5))};
+function vencPadrao(pag,data){const base=data||today();
+ if(pag==='Faturado semanal'){let d=addD(base,1);while(pD(d).getDay()!==1)d=addD(d,1);return d}
+ const b=pD(base);let d=ymd(new Date(b.getFullYear(),b.getMonth()+1,1));while(!diaUtil(d))d=addD(d,1);return d}
 const pagTxt=v=>(v.pag||'')+((+v.parc||1)>1?' '+v.parc+'x':'')+(isFat(v.pag)&&v.venc?' · vence '+dBR(v.venc):'');
 let PDV={nome:'',num:'1'};try{Object.assign(PDV,JSON.parse(localStorage.getItem('rv-este-pc')||'{}'))}catch(e){}
 const operador=()=>String(PDV.nome||'').trim()||(user&&user.email?user.email.split('@')[0]:'');
@@ -883,7 +887,7 @@ $('#vItens').addEventListener('input',vItemEv);$('#vItens').addEventListener('ch
 $('#vParc').innerHTML=Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1}x</option>`).join('');
 function vTot(){const pag=$('#vPag').value;$('#vParcL').hidden=pag!=='Cartão de crédito';$('#vRecL').hidden=pag!=='Dinheiro';$('#vVencL').hidden=!isFat(pag);
  const v={itens:vItens,desc:num($('#vDesc').value),pag,recebido:num($('#vRec').value),parc:+$('#vParc').value||1};
- $('#vTot').innerHTML=`<div><span>Subtotal</span><span>${esc(brl(subV(v)))}</span></div>${v.desc?`<div><span>Desconto</span><span>− ${esc(brl(v.desc))}</span></div>`:''}<div class="big"><span>Total</span><span>${esc(brl(totV(v)))}</span></div>${pag==='Cartão de crédito'&&v.parc>1?`<div class="muted"><span>${v.parc}x de</span><span>${esc(brl(totV(v)/v.parc))}</span></div>`:''}${isFat(pag)?`<div class="muted"><span>Vencimento</span><span>${esc(dBR4($('#vVenc').value))}</span></div>`:''}${pag==='Dinheiro'&&v.recebido?`<div><span>Troco</span><span><b>${esc(brl(Math.max(0,v.recebido-totV(v))))}</b></span></div>`:''}`}
+ $('#vTot').innerHTML=`<div><span>Subtotal</span><span>${esc(brl(subV(v)))}</span></div>${v.desc?`<div><span>Desconto</span><span>− ${esc(brl(v.desc))}</span></div>`:''}<div class="big"><span>Total</span><span>${esc(brl(totV(v)))}</span></div>${pag==='Cartão de crédito'&&v.parc>1?`<div class="muted"><span>${v.parc}x de</span><span>${esc(brl(totV(v)/v.parc))}</span></div>`:''}${isFat(pag)?`<div class="muted"><span>Vencimento (${pag==='Faturado semanal'?'fechamento toda segunda':'1º dia útil do mês'})</span><span>${esc(dBR4($('#vVenc').value))} · ${esc(DIAS[pD($('#vVenc').value||today()).getDay()].toLowerCase())}</span></div>`:''}${pag==='Dinheiro'&&v.recebido?`<div><span>Troco</span><span><b>${esc(brl(Math.max(0,v.recebido-totV(v))))}</b></span></div>`:''}`}
 ['vPag','vParc'].forEach(i=>$('#'+i).addEventListener('change',vTot));
 let vVencMexido=false;$('#vVenc').addEventListener('input',()=>{vVencMexido=true});
 function vVencAuto(){if(!vVencMexido&&isFat($('#vPag').value))$('#vVenc').value=vencPadrao($('#vPag').value,$('#vData').value)}
