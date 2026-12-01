@@ -98,10 +98,11 @@ let avisarSemNovidade = false;
 function verificar(manual) {
   if (!app.isPackaged) { if (manual) dialog.showMessageBox(win, { message: 'A verificação de atualização só funciona no programa instalado.' }); return; }
   avisarSemNovidade = !!manual;
-  autoUpdater.checkForUpdates().catch(() => {
-    if (manual) dialog.showMessageBox(win, { type: 'warning', message: 'Não foi possível verificar atualizações agora. Confira a internet.' });
+  autoUpdater.checkForUpdates().catch((err) => {
+    if (manual) dialog.showMessageBox(win, { type: 'warning', title: 'Atualização', message: 'Não foi possível verificar atualizações agora.', detail: 'Detalhe técnico (mande um print para o suporte):\n' + String((err && (err.stack || err.message)) || err).slice(0, 700) });
   });
 }
+autoUpdater.on('error', (err) => { console.error('autoUpdater', err); });
 autoUpdater.on('update-not-available', () => {
   if (avisarSemNovidade) dialog.showMessageBox(win, { type: 'info', message: 'Você já está na versão mais nova (' + app.getVersion() + ').' });
   avisarSemNovidade = false;
