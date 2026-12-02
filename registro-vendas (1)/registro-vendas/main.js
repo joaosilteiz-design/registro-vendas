@@ -62,6 +62,54 @@ ipcMain.handle('rv-imprimir', (e, o) => new Promise((resolve) => {
   e.sender.print(opts, (ok, erro) => resolve({ ok, erro: erro || '' }));
 }));
 
+// ===== Impressão rápida: texto ESC/POS direto no spooler do Windows (modo RAW) =====
+const { spawn } = require('child_process');
+const RV_CS = 'using System;using System.Runtime.InteropServices;public class RvRaw{[StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]public class DI{[MarshalAs(UnmanagedType.LPWStr)]public string n;[MarshalAs(UnmanagedType.LPWStr)]public string o;[MarshalAs(UnmanagedType.LPWStr)]public string t;}[DllImport("winspool.drv",CharSet=CharSet.Unicode,SetLastError=true)]static extern bool OpenPrinter(string p,out IntPtr h,IntPtr d);[DllImport("winspool.drv",SetLastError=true)]static extern bool ClosePrinter(IntPtr h);[DllImport("winspool.drv",CharSet=CharSet.Unicode,SetLastError=true)]static extern int StartDocPrinter(IntPtr h,int l,[In,MarshalAs(UnmanagedType.LPStruct)] DI di);[DllImport("winspool.drv",SetLastError=true)]static extern bool EndDocPrinter(IntPtr h);[DllImport("winspool.drv",SetLastError=true)]static extern bool StartPagePrinter(IntPtr h);[DllImport("winspool.drv",SetLastError=true)]static extern bool EndPagePrinter(IntPtr h);[DllImport("winspool.drv",SetLastError=true)]static extern bool WritePrinter(IntPtr h,byte[] b,int c,out int w);public static string Send(string p,string b64){byte[] d=Convert.FromBase64String(b64);IntPtr h;if(!OpenPrinter(p,out h,IntPtr.Zero))return "RVERR impressora nao encontrada ("+Marshal.GetLastWin32Error()+")";try{DI di=new DI();di.n="Registro de Vendas";di.o=null;di.t="RAW";if(StartDocPrinter(h,1,di)==0)return "RVERR StartDoc "+Marshal.GetLastWin32Error();StartPagePrinter(h);int w;bool ok=WritePrinter(h,d,d.Length,out w);EndPagePrinter(h);EndDocPrinter(h);return ok?"RVOK":"RVERR WritePrinter "+Marshal.GetLastWin32Error();}finally{ClosePrinter(h);}}}';
+let rvPs = null, rvBuf = '', rvFila = [], rvErro = '';
+function rvPsIniciar() {
+  if (process.platform !== 'win32' || rvPs) return;
+  try {
+    rvPs = spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-NoExit', '-Command', '-'], { windowsHide: true });
+  } catch (e) { rvPs = null; rvErro = String(e && e.message || e); return; }
+  rvBuf = ''; rvErro = '';
+  rvPs.stdout.setEncoding('utf8');
+  rvPs.stdout.on('data', (d) => {
+    rvBuf += d; let i;
+    while ((i = rvBuf.indexOf('\n')) >= 0) {
+      const l = rvBuf.slice(0, i).trim(); rvBuf = rvBuf.slice(i + 1);
+      if (/^RV(OK|ERR)/.test(l)) { const j = rvFila.shift(); if (j) { clearTimeout(j.t); j.cb(l); } }
+    }
+  });
+  rvPs.stderr.on('data', (d) => { rvErro = String(d).slice(0, 300); });
+  rvPs.on('error', (e) => { rvErro = String(e && e.message || e); });
+  rvPs.on('exit', () => { rvPs = null; rvFila.splice(0).forEach((j) => { clearTimeout(j.t); j.cb('RVERR ' + (rvErro || 'PowerShell fechou')); }); });
+  rvEnviar("try{Add-Type -TypeDefinition '" + RV_CS + "';[Console]::Out.WriteLine('RVOK pronto')}catch{[Console]::Out.WriteLine('RVERR '+$_.Exception.Message)};[Console]::Out.Flush()", 30000, () => {});
+}
+function rvEnviar(cmd, ms, cb) {
+  const job = { cb, t: setTimeout(() => {
+    const k = rvFila.indexOf(job); if (k >= 0) rvFila.splice(k, 1);
+    cb('RVERR a impressora nao respondeu');
+    try { rvPs && rvPs.kill(); } catch (e) {}
+  }, ms) };
+  rvFila.push(job);
+  rvPs.stdin.write(cmd + '\n');
+}
+ipcMain.handle('rv-raw', async (e, o) => {
+  o = o || {};
+  if (process.platform !== 'win32') return { ok: false, erro: 'so funciona no Windows' };
+  let nome = typeof o.impressora === 'string' ? o.impressora : '';
+  if (!nome) { try { const L = await e.sender.getPrintersAsync(); const d = L.find((p) => p.isDefault); nome = d ? d.name : ''; } catch (err) {} }
+  if (!nome) return { ok: false, erro: 'nenhuma impressora padrao' };
+  rvPsIniciar();
+  if (!rvPs) return { ok: false, erro: rvErro || 'PowerShell indisponivel' };
+  const b64 = Buffer.from(String(o.texto || ''), 'latin1').toString('base64');
+  return new Promise((resolve) => {
+    rvEnviar("try{[Console]::Out.WriteLine([RvRaw]::Send('" + nome.replace(/'/g, "''") + "','" + b64 + "'))}catch{[Console]::Out.WriteLine('RVERR '+$_.Exception.Message)};[Console]::Out.Flush()", 20000,
+      (l) => resolve(l.startsWith('RVOK') ? { ok: true } : { ok: false, erro: l.replace(/^RVERR\s*/, '') }));
+  });
+});
+app.on('will-quit', () => { try { rvPs && rvPs.kill(); } catch (e) {} });
+
 // ===== Salvar PDF (orçamento / garantia) =====
 ipcMain.handle('rv-pdf', async (e, o) => {
   try {
@@ -144,6 +192,7 @@ autoUpdater.on('update-downloaded', (info) => {
 
 app.whenReady().then(() => {
   criarJanela();
+  setTimeout(rvPsIniciar, 2500);
   setTimeout(() => verificar(false), 5000);
   setInterval(() => verificar(false), 4 * 60 * 60 * 1000);
 });
