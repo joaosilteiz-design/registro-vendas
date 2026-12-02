@@ -1050,9 +1050,9 @@ function rItens(R,C,itens,marcaRecond){R.lr('### DESCRICAO',C>=40?'QTD x VL UN  
  itens.forEach((i,n)=>{R.t(String(n+1).padStart(3,'0')+' '+String(i.nome).toUpperCase()+(marcaRecond&&i.tipo==='recond'?' (RECOND.)':''));R.lr('',n2(i.qtd)+' UN x '+n2(i.preco)+'   '+n2(i.preco*i.qtd))});R.sep()}
 function rawVenda(v,via,C){const R=Raw(C);const c=cliDe(v)||{};const end=endereco(c)||v.cliEnd||'';const p=v.pag||'Outro';
  rHead(R,C,'VENDA SIMPLES',v,via);R.c('NAO E DOCUMENTO FISCAL',{b:1}).sep();rCli(R,v,false);rItens(R,C,v.itens||[],true);
- R.lr('SUBTOTAL:',n2(subV(v)));if(+v.desc)R.lr('DESCONTO:','-'+n2(v.desc));R.lr('TOTAL:',n2(totV(v)),{b:1,alto:1});
+ R.lr('SUBTOTAL:',n2(subV(v)));if(+v.desc)R.lr('DESCONTO:','-'+n2(v.desc));R.lr('TOTAL:',n2(totV(v)),{b:1});
  R.lr(String(p).toUpperCase()+(isFat(p)?'':'('+(+v.parc||1)+'x)')+':',n2(+v.recebido&&p==='Dinheiro'?v.recebido:totV(v)));
- if(isFat(p)&&v.venc)R.lr('VENCIMENTO:',dBR4(v.venc),{b:1,alto:1});if(trocoV(v))R.lr('TROCO:',n2(trocoV(v)));
+ if(isFat(p)&&v.venc)R.lr('VENCIMENTO:',dBR4(v.venc),{b:1});if(trocoV(v))R.lr('TROCO:',n2(trocoV(v)));
  if(v.entrega&&end){R.sep().c('DADOS PARA ENTREGA',{b:1}).t('Endereco: '+String(end).toUpperCase());if(c.tel||v.cliTel)R.t('Telefone: '+fmtTel(c.tel||v.cliTel))}
  if(v.obs)R.sep().t(v.obs);R.sep().lr('PDV No.: '+(v.pdv||'1'),v.por?'Operador: '+v.por:'').sep();
  if(cfg.vendaRodape)R.c(cfg.vendaRodape,{b:1}).sep();if(cfg.tel)R.c('Telefone: '+cfg.tel);return R.fim()}
@@ -1064,7 +1064,7 @@ function rawGar(g,via,C){const R=Raw(C);rHead(R,C,'GARANTIA',g,via);R.c('CERTIFI
  R.c('Guarde este comprovante. Ele e necessario para usar a garantia.',{b:1}).sep();if(cfg.tel)R.c('Telefone: '+cfg.tel);return R.fim()}
 function rawOrc(o,via,C){const R=Raw(C);rHead(R,C,'ORCAMENTO',o,via);R.c('NAO E DOCUMENTO FISCAL',{b:1}).sep();rCli(R,o,true);
  if(o.titulo)R.c(String(o.titulo).toUpperCase(),{b:1}).sep();rItens(R,C,o.itens,false);
- R.lr('SUBTOTAL:',n2(subO(o)));if(+o.desc)R.lr('DESCONTO:','-'+n2(o.desc));R.lr('TOTAL:',n2(totO(o)),{b:1,alto:1});R.sep();
+ R.lr('SUBTOTAL:',n2(subO(o)));if(+o.desc)R.lr('DESCONTO:','-'+n2(o.desc));R.lr('TOTAL:',n2(totO(o)),{b:1});R.sep();
  R.c('CONDICOES',{b:1}).lr('VALIDO ATE:',dBR4(validO(o)),{b:1});if(o.prazoEnt)R.t('Prazo: '+o.prazoEnt);if(o.cond)R.t('Pagamento: '+o.cond);
  if(o.obs)R.sep().c('OBSERVACOES',{b:1}).t(o.obs);R.sep();R.c(cfg.orcRodape||'Orcamento sujeito a alteracao apos a validade.',{b:1}).sep();if(cfg.tel)R.c('Telefone: '+cfg.tel);return R.fim()}
 async function imprimirRapido(fn,x){const I=IMP();const C=I.cols||(I.papel==='58'?32:48);const nV=Math.min(3,Math.max(1,parseInt(cfg.notaVias)||1));
