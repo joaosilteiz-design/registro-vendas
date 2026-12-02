@@ -125,8 +125,8 @@ ipcMain.handle('rv-pdf', async (e, o) => {
 });
 
 const telas = [
-  ['Início', 'inicio'], ['Vendas', 'vendas'], ['Garantias', 'garantias'], ['Orçamentos', 'orcamentos'], ['Clientes', 'clientes'],
-  ['Produtos', 'produtos'], ['Ajustes', 'ajustes']
+  ['Início', 'inicio'], ['Vendas', 'vendas'], ['A receber', 'receber'], ['Caixa do dia', 'caixa'], ['Garantias', 'garantias'],
+  ['Orçamentos', 'orcamentos'], ['Clientes', 'clientes'], ['Produtos', 'produtos'], ['Relatório do mês', 'relatorio'], ['Ajustes', 'ajustes']
 ];
 
 Menu.setApplicationMenu(Menu.buildFromTemplate([
@@ -146,7 +146,7 @@ Menu.setApplicationMenu(Menu.buildFromTemplate([
     { role: 'cut', label: 'Recortar' }, { role: 'copy', label: 'Copiar' }, { role: 'paste', label: 'Colar' },
     { role: 'selectAll', label: 'Selecionar tudo' }
   ]},
-  { label: 'Ir para', submenu: telas.map(([label, k], i) => ({ label, accelerator: 'CmdOrCtrl+' + (i + 1), click: () => cmd(k) })) },
+  { label: 'Ir para', submenu: telas.map(([label, k], i) => (i < 9 ? { label, accelerator: 'CmdOrCtrl+' + (i + 1), click: () => cmd(k) } : { label, click: () => cmd(k) })) },
   { label: 'Ajuda', submenu: [
     { label: 'Verificar atualizações', click: () => verificar(true) },
     { label: 'Sobre', click: () => dialog.showMessageBox(win, { type: 'info', title: 'Registro de Vendas', message: 'Registro de Vendas', detail: 'Versão ' + app.getVersion() }) }
