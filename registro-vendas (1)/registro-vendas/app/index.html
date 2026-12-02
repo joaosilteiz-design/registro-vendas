@@ -348,6 +348,7 @@ details.termos textarea{margin-top:10px;font-size:14px}
 .bars span{font-size:11px;color:var(--muted);height:14px;line-height:14px}
 .tool input[type=date],.tool input[type=month]{flex:0 0 auto;width:auto}
 @media(max-width:600px){.grid2{grid-template-columns:1fr}}
+.tool .pdt{display:flex;align-items:center;gap:6px;margin:0;font-size:14px;color:var(--muted)}.tool .pdt input{width:auto}
 
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=(t.tHead&&t.tHead.rows[0]&&t.tHead.rows[0].cells[i]?.textContent)||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -616,7 +617,7 @@ let mode='sb',sb=null,loja=null,user=null,papel='',chan=null,online=true;
 let ui={view:'inicio'};
 try{Object.assign(ui,JSON.parse(localStorage.getItem('rv-ui-v3')||'{}'))}catch(e){}
 function saveUI(){try{localStorage.setItem('rv-ui-v3',JSON.stringify(ui))}catch(e){}}
-const F={rq:'',rst:'aberto',cxd:'',cxp:'',rlm:'',vq:'',vper:'hoje',iq:'',gq:'',gst:'',oq:'',ost:'',cq:'',pq:''};
+const F={vde:'',vate:'',rq:'',rst:'aberto',cxd:'',cxp:'',rlm:'',vq:'',vper:'hoje',iq:'',gq:'',gst:'',oq:'',ost:'',cq:'',pq:''};
 function mergeCfg(c){const o={...JSON.parse(JSON.stringify(DEF)),...(c||{})};if(!o.termos)o.termos=TERMOS_PADRAO;o.logo=safeImg(o.logo);return o}
 
 /* ========== documentos: CPF/CNPJ, telefone, CEP ========== */
@@ -749,13 +750,15 @@ BD.inicio=()=>{const q=F.iq.trim();
  $('#vb').innerHTML=h};
 
 /* Vendas */
-const PERV=[['hoje','Hoje'],['7d','7 dias'],['mes','Este mês'],['tudo','Tudo']];
+const PERV=[['hoje','Hoje'],['ontem','Ontem'],['7d','Últimos 7 dias'],['mes','Este mês'],['mesant','Mês passado'],['dia','Escolher um dia'],['periodo','Escolher período (de / até)'],['tudo','Tudo']];
+function perV(){const t=today();switch(F.vper){case'hoje':return[t,t];case'ontem':return[addD(t,-1),addD(t,-1)];case'7d':return[addD(t,-6),t];case'mes':return[t.slice(0,8)+'01',t];case'mesant':{const d=new Date(+t.slice(0,4),+t.slice(5,7)-2,1),m=d.getFullYear()+'-'+pad(d.getMonth()+1);return[m+'-01',m+'-'+pad(new Date(d.getFullYear(),d.getMonth()+1,0).getDate())]}case'dia':{const d=F.vde||t;return[d,d]}case'periodo':{let a=F.vde||t.slice(0,8)+'01',b=F.vate||t;if(a>b)[a,b]=[b,a];return[a,b]}default:return['','']}}
+const vendasFiltradas=()=>{const[a,b]=perV();return(F.vq.trim()?busca(F.vq).V:Object.values(S.v).sort(byRecent)).filter(v=>(!a||(v.data||'')>=a)&&(!b||(v.data||'')<=b))};
 SH.vendas=()=>`<div class="tool"><input type="search" data-f="vq" value="${esc(F.vq)}" placeholder="Buscar por cliente, CPF, item ou nº da venda" autocomplete="off">
- <select data-f="vper" aria-label="Período">${PERV.map(([k,t])=>`<option value="${k}"${F.vper===k?' selected':''}>${t}</option>`).join('')}</select><button class="btn sm" data-act="csvV">Baixar planilha</button></div>`;
-BD.vendas=()=>{const t=today(),a=F.vper==='hoje'?t:F.vper==='7d'?addD(t,-6):F.vper==='mes'?t.slice(0,8)+'01':'';
- let L=(F.vq.trim()?busca(F.vq).V:Object.values(S.v).sort(byRecent)).filter(v=>!a||(v.data||'')>=a);
+ <select data-f="vper" aria-label="Período">${PERV.map(([k,t])=>`<option value="${k}"${F.vper===k?' selected':''}>${t}</option>`).join('')}</select><label class="pdt" id="vDeL" hidden><span id="vDeT">Dia</span><input type="date" data-f="vde" value="${esc(F.vde||today())}"></label><label class="pdt" id="vAteL" hidden><span>até</span><input type="date" data-f="vate" value="${esc(F.vate||today())}"></label><button class="btn sm" data-act="csvV">Baixar planilha</button></div>`;
+BD.vendas=()=>{if($('#vDeL')){$('#vDeL').hidden=!['dia','periodo'].includes(F.vper);$('#vAteL').hidden=F.vper!=='periodo';$('#vDeT').textContent=F.vper==='periodo'?'De':'Dia';if(F.vper==='periodo'&&!F.vde){F.vde=today().slice(0,8)+'01';$('[data-f=vde]').value=F.vde}}
+ const[pa,pb]=perV();let L=vendasFiltradas();
  const tot=L.reduce((s,v)=>s+totV(v),0),pg={};L.forEach(v=>{pg[v.pag||'Outro']=(pg[v.pag||'Outro']||0)+totV(v)});
- $('#vb').innerHTML=(L.length?`<p class="sum"><span><b>${L.length}</b> ${L.length===1?'venda':'vendas'}</span><span>Total <b>${esc(brl(tot))}</b></span>${Object.entries(pg).map(([k,x])=>`<span>${esc(k)} <b>${esc(brl(x))}</b></span>`).join('')}</p>`:'')+linhasV(L,Object.keys(S.v).length?'Nenhuma venda nesse período.':'Nenhuma venda ainda. Clique em “Nova venda”.')};
+ $('#vb').innerHTML=(pa?`<p class="hint" style="margin:0 0 6px">${pa===pb?'Dia '+esc(dBR4(pa)):'De '+esc(dBR4(pa))+' até '+esc(dBR4(pb))}</p>`:'')+(L.length?`<p class="sum"><span><b>${L.length}</b> ${L.length===1?'venda':'vendas'}</span><span>Total <b>${esc(brl(tot))}</b></span>${Object.entries(pg).map(([k,x])=>`<span>${esc(k)} <b>${esc(brl(x))}</b></span>`).join('')}</p>`:'')+linhasV(L,Object.keys(S.v).length?'Nenhuma venda nesse período.':'Nenhuma venda ainda. Clique em “Nova venda”.')};
 
 /* Garantias */
 SH.garantias=()=>`<div class="tool"><input type="search" data-f="gq" value="${esc(F.gq)}" placeholder="Buscar por cliente, CPF, produto, nº de série ou nº da garantia" autocomplete="off">
@@ -1276,7 +1279,7 @@ document.addEventListener('click',e=>{
  case'delVForm':{const x=S.v[editV];if(x)confirmar(`Excluir a venda Nº ${numF(x)} de ${brl(totV(x))}?`,()=>{$('#dV').close();del('v',x.id);toast('Venda excluída')});break}
  case'orcParaVenda':{const o=S.o[id];if(!o)break;if(o.status!=='aprovado')put('o',{...o,status:'aprovado'});$('#dDoc').close();abrirVenda(null,{cli:o.cliNome,itens:o.itens.map(i=>{const p=prodByName(i.nome);return{nome:i.nome,qtd:i.qtd,preco:i.preco,tipo:(p&&p.tipo)||'nova'}}),desc:o.desc,obs:o.titulo||''});break}
  case'vendaParaGar':{const v=S.v[id];if(!v)break;$('#dDoc').close();abrirGar(null,{cli:v.cliNome,itens:(v.itens||[]).map(i=>({nome:i.nome,qtd:i.qtd,serie:'',tipo:i.tipo||'nova'})),valor:totV(v),ref:'Venda '+numF(v)});break}
- case'csvV':baixar('vendas-'+stamp()+'.csv',csv(['Nº','Data','Cliente','CPF/CNPJ','Itens','Pagamento','Vencimento','Desconto','Total','Operador','PDV','Observação'],Object.values(S.v).sort(byRecent).map(v=>[numF(v),dBR4(v.data),v.cliNome||'Consumidor',fmtDoc(v.cliDoc),itensTxt(v),(v.pag||'')+((+v.parc||1)>1?' '+v.parc+'x':''),dBR4(v.venc),n2(v.desc),n2(totV(v)),v.por||'',v.pdv||'',v.obs||''])));break;
+ case'csvV':baixar('vendas-'+stamp()+'.csv',csv(['Nº','Data','Cliente','CPF/CNPJ','Itens','Pagamento','Vencimento','Desconto','Total','Operador','PDV','Observação'],vendasFiltradas().map(v=>[numF(v),dBR4(v.data),v.cliNome||'Consumidor',fmtDoc(v.cliDoc),itensTxt(v),(v.pag||'')+((+v.parc||1)>1?' '+v.parc+'x':''),dBR4(v.venc),n2(v.desc),n2(totV(v)),v.por||'',v.pdv||'',v.obs||''])));break;
  case'novaGar':$$('dialog[open]').forEach(x=>{if(x.id==='dM')x.close()});abrirGar();break;
  case'novoOrc':$$('dialog[open]').forEach(x=>{if(x.id==='dM')x.close()});abrirOrc();break;
  case'novoCli':$$('dialog[open]').forEach(x=>{if(x.id==='dM')x.close()});cliVolta=null;abrirCli();break;
