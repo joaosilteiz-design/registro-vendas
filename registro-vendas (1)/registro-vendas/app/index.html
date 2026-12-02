@@ -639,7 +639,7 @@ const pagTxt=v=>(v.pag||'')+((+v.parc||1)>1?' '+v.parc+'x':'')+(isFat(v.pag)&&v.
 let PDV={nome:'',num:'1'};try{Object.assign(PDV,JSON.parse(localStorage.getItem('rv-este-pc')||'{}'))}catch(e){}
 function savePDV(){try{localStorage.setItem('rv-este-pc',JSON.stringify(PDV))}catch(e){}}
 /* impressão: configurada em cada computador (cai no valor antigo da loja só se este PC ainda não escolheu) */
-const IMP=()=>({papel:PDV.papel!=null?PDV.papel:(cfg.notaPapel||'80'),impressora:PDV.impressora!=null?PDV.impressora:(cfg.notaImpressora||''),margem:PDV.margem!=null?PDV.margem:(cfg.notaMargem||''),direto:PDV.direto!=null?!!PDV.direto:cfg.notaDireto!==false});
+const IMP=()=>({papel:PDV.papel!=null?PDV.papel:(cfg.notaPapel||'80'),impressora:PDV.impressora!=null?PDV.impressora:(cfg.notaImpressora||''),margem:PDV.margem!=null?PDV.margem:(cfg.notaMargem||''),direto:PDV.direto!=null?!!PDV.direto:cfg.notaDireto!==false,modo:PDV.modo||'rapido',cols:+PDV.cols||0});
 const operador=()=>String(PDV.nome||'').trim()||(user&&user.email?user.email.split('@')[0]:'');
 const itensTxt=x=>(x.itens||[]).map(i=>((+i.qtd||1)>1?i.qtd+'× ':'')+i.nome).join(', ');
 const cliDe=x=>(x&&x.cliId&&S.c[x.cliId])||null;
@@ -790,6 +790,9 @@ SH.ajustes=()=>`<div class="cols2" style="margin-top:12px">
   <label><span>Impressora</span><select id="cfImp"><option value="">Padrão do Windows</option>${IMP().impressora?`<option value="${esc(IMP().impressora)}" selected>${esc(IMP().impressora)}</option>`:''}</select></label></div>
   <label><span>Margem lateral na bobina (mm)</span><input id="cfMarg" inputmode="decimal" value="${esc(IMP().margem)}" placeholder="Automática: 2 mm (a bobina de 80 mm imprime 72 mm)"></label>
   <label><span>Vias por impressão</span><select id="cfVias"><option value="1"${+cfg.notaVias===1?' selected':''}>1 via</option><option value="2"${+cfg.notaVias===2?' selected':''}>2 vias (cliente e loja)</option><option value="3"${+cfg.notaVias===3?' selected':''}>3 vias</option></select></label>
+  <div class="g2"><label><span>Modo de impressão (bobina)</span><select id="cfModo"><option value="rapido"${IMP().modo!=='grafico'?' selected':''}>Rápido — texto direto na impressora (recomendado)</option><option value="grafico"${IMP().modo==='grafico'?' selected':''}>Gráfico — letras do Windows (mais lento)</option></select></label>
+  <label><span>Caracteres por linha</span><select id="cfCols"><option value="0"${!IMP().cols?' selected':''}>Automático (48 na de 80 mm, 32 na de 58 mm)</option><option value="48"${IMP().cols===48?' selected':''}>48</option><option value="42"${IMP().cols===42?' selected':''}>42</option><option value="40"${IMP().cols===40?' selected':''}>40</option><option value="32"${IMP().cols===32?' selected':''}>32</option></select></label></div>
+  <p class="hint" style="margin:-4px 0 10px">No modo rápido a impressora usa a letra interna dela e imprime na hora. Se sair cortado ou desalinhado, troque os caracteres por linha para 42.</p>
   <label class="chk"><input type="checkbox" id="cfDireto"${IMP().direto?' checked':''}> Imprimir direto, sem abrir a janela de impressão</label>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn pri">Salvar ajustes</button><button type="button" class="btn" data-act="notaTeste">Imprimir teste</button></div>
  </form>
@@ -1027,9 +1030,52 @@ async function imprimir(html0,papel,pdfNome){if(imprimindo)return;imprimindo=tru
    if(r&&!r.ok){if(r.erro&&!/cancel/i.test(r.erro))toast('Não foi possível imprimir: '+r.erro);break}}if(IMP().direto)toast(nV>1?nV+' vias enviadas para a impressora':'Enviado para a impressora')}
   else{if(nV>1)a.innerHTML=Array.from({length:nV},(_,i)=>rotulo(i)+html0).join('<div style="break-after:page;page-break-after:always;height:8mm"></div>');window.print()}}
  catch(e){toast('Não foi possível imprimir')}finally{document.body.classList.remove('printing');imprimindo=false}}
-function imprimirG(g){const p=IMP().papel||'80';imprimir(p==='a4'?docGarA4(g):docGarT(g),p)}
-function imprimirV(v){const p=IMP().papel||'80';imprimir(p==='a4'?docVendaA4(v):docVendaT(v),p)}
-function imprimirO(o){const p=IMP().papel||'80';imprimir(p==='a4'?docOrcA4(o):docOrcT(o),p)}
+/* ===== impressão rápida: texto ESC/POS direto na térmica ===== */
+const semAc=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ª/g,'a').replace(/[º°]/g,'o').replace(/[–—]/g,'-').replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/\r/g,'').replace(/[^\x20-\x7e\n]/g,'');
+function wrapT(t,w){const out=[];String(t).split('\n').forEach(par=>{if(par.length<=w){out.push(par);return}let l='';par.split(/\s+/).forEach(wd=>{while(wd.length>w){if(l){out.push(l);l=''}out.push(wd.slice(0,w));wd=wd.slice(w)}if(!wd)return;if(!l)l=wd;else if((l+' '+wd).length<=w)l+=' '+wd;else{out.push(l);l=wd}});out.push(l)});return out}
+function Raw(C){let o='';const B=v=>v?'\x1bE\x01':'',Bo=v=>v?'\x1bE\x00':'';const R={
+ c(t,f={}){const big=f.big&&semAc(t).length<=Math.floor(C/2);o+='\x1ba\x01'+B(f.b)+(big?'\x1d!\x11':'');wrapT(semAc(t),big?Math.floor(C/2):C).forEach(l=>o+=l+'\n');o+=(big?'\x1d!\x00':'')+Bo(f.b)+'\x1ba\x00';return R},
+ t(t,f={}){o+=B(f.b);wrapT(semAc(t),C).forEach(l=>o+=l+'\n');o+=Bo(f.b);return R},
+ lr(a,b,f={}){a=semAc(a);b=semAc(b);o+=B(f.b)+(f.alto?'\x1d!\x01':'');const sp=C-a.length-b.length;if(sp>=1)o+=a+' '.repeat(sp)+b+'\n';else{wrapT(a,C).forEach(l=>o+=l+'\n');o+=' '.repeat(Math.max(0,C-b.length))+b+'\n'}o+=(f.alto?'\x1d!\x00':'')+Bo(f.b);return R},
+ sep(){o+='-'.repeat(C)+'\n';return R},nl(n=1){o+='\n'.repeat(n);return R},
+ fim(){return '\x1b@\x1bt\x00'+o+'\n\n\n\n\n\x1dVB\x00'}};return R}
+const espacar=(t,C)=>{const e=t.split('').join(' ');return e.length<=C?e:t};
+function rHead(R,C,titulo,x,via){const dt=x.criado?new Date(x.criado):null,hora=dt?' '+pad(dt.getHours())+':'+pad(dt.getMinutes()):'';
+ if(via)R.c(via,{b:1}).sep();R.nl().c(String(cfg.loja).toUpperCase(),{b:1,big:1});if(cfg.lojaEnd)R.c(String(cfg.lojaEnd).toUpperCase());
+ if(cfg.lojaDoc||cfg.lojaIE)R.c([cfg.lojaDoc&&docLbl(cfg.lojaDoc)+' '+cfg.lojaDoc,cfg.lojaIE&&'IE '+cfg.lojaIE].filter(Boolean).join('   '));
+ R.sep().c(espacar(titulo,C),{b:1}).c('Numero: '+numF(x)+'    '+dBR4(x.data)+hora,{b:1}).sep()}
+function rCli(R,x,full){const c=cliDe(x)||{};const doc=fmtDoc(c.doc||x.cliDoc),tel=fmtTel(c.tel||x.cliTel),end=endereco(c)||x.cliEnd||'';
+ R.t('Cliente: '+String(c.nome||x.cliNome||'Consumidor').toUpperCase());if(doc)R.t(docLbl(doc)+': '+doc);if(full){if(tel)R.t('Telefone: '+tel);if(end)R.t('Endereco: '+String(end).toUpperCase())}R.sep()}
+function rItens(R,C,itens,marcaRecond){R.lr('### DESCRICAO',C>=40?'QTD x VL UN  VL ITEM':'QTD x UN   TOTAL');R.sep();
+ itens.forEach((i,n)=>{R.t(String(n+1).padStart(3,'0')+' '+String(i.nome).toUpperCase()+(marcaRecond&&i.tipo==='recond'?' (RECOND.)':''));R.lr('',n2(i.qtd)+' UN x '+n2(i.preco)+'   '+n2(i.preco*i.qtd))});R.sep()}
+function rawVenda(v,via,C){const R=Raw(C);const c=cliDe(v)||{};const end=endereco(c)||v.cliEnd||'';const p=v.pag||'Outro';
+ rHead(R,C,'VENDA SIMPLES',v,via);R.c('NAO E DOCUMENTO FISCAL',{b:1}).sep();rCli(R,v,false);rItens(R,C,v.itens||[],true);
+ R.lr('SUBTOTAL:',n2(subV(v)));if(+v.desc)R.lr('DESCONTO:','-'+n2(v.desc));R.lr('TOTAL:',n2(totV(v)),{b:1,alto:1});
+ R.lr(String(p).toUpperCase()+(isFat(p)?'':'('+(+v.parc||1)+'x)')+':',n2(+v.recebido&&p==='Dinheiro'?v.recebido:totV(v)));
+ if(isFat(p)&&v.venc)R.lr('VENCIMENTO:',dBR4(v.venc),{b:1,alto:1});if(trocoV(v))R.lr('TROCO:',n2(trocoV(v)));
+ if(v.entrega&&end){R.sep().c('DADOS PARA ENTREGA',{b:1}).t('Endereco: '+String(end).toUpperCase());if(c.tel||v.cliTel)R.t('Telefone: '+fmtTel(c.tel||v.cliTel))}
+ if(v.obs)R.sep().t(v.obs);R.sep().lr('PDV No.: '+(v.pdv||'1'),v.por?'Operador: '+v.por:'').sep();
+ if(cfg.vendaRodape)R.c(cfg.vendaRodape,{b:1}).sep();if(cfg.tel)R.c('Telefone: '+cfg.tel);return R.fim()}
+function rawGar(g,via,C){const R=Raw(C);rHead(R,C,'GARANTIA',g,via);R.c('CERTIFICADO DE GARANTIA',{b:1}).sep();rCli(R,g,true);
+ R.lr('### PRODUTO','QTD');R.sep();
+ g.itens.forEach((i,n)=>{R.lr(String(n+1).padStart(3,'0')+' '+String(i.nome).toUpperCase(),String(+i.qtd||1));R.t(tipoTxt(i)?('Peca '+tipoTxt(i)+' - '+prazoTxt(prazoI(g,i))).toUpperCase():'Garantia: '+prazoTxt(prazoI(g,i)));if(i.serie)R.t('Serie: '+i.serie);R.lr('VALIDA ATE:',dBR4(vencI(g,i)),{b:1});if(n<g.itens.length-1)R.nl()});
+ R.sep().lr('DATA DA COMPRA:',dBR4(g.data));if(g.valor)R.lr('VALOR:',n2(g.valor),{b:1});if(g.ref)R.lr('NOTA/VENDA:',g.ref);
+ if(g.obs)R.sep().t(g.obs);R.sep().c('TERMOS DA GARANTIA',{b:1}).t(g.termos||cfg.termos).nl(3).c('_'.repeat(Math.min(C,34))).c('Assinatura do cliente').sep();
+ R.c('Guarde este comprovante. Ele e necessario para usar a garantia.',{b:1}).sep();if(cfg.tel)R.c('Telefone: '+cfg.tel);return R.fim()}
+function rawOrc(o,via,C){const R=Raw(C);rHead(R,C,'ORCAMENTO',o,via);R.c('NAO E DOCUMENTO FISCAL',{b:1}).sep();rCli(R,o,true);
+ if(o.titulo)R.c(String(o.titulo).toUpperCase(),{b:1}).sep();rItens(R,C,o.itens,false);
+ R.lr('SUBTOTAL:',n2(subO(o)));if(+o.desc)R.lr('DESCONTO:','-'+n2(o.desc));R.lr('TOTAL:',n2(totO(o)),{b:1,alto:1});R.sep();
+ R.c('CONDICOES',{b:1}).lr('VALIDO ATE:',dBR4(validO(o)),{b:1});if(o.prazoEnt)R.t('Prazo: '+o.prazoEnt);if(o.cond)R.t('Pagamento: '+o.cond);
+ if(o.obs)R.sep().c('OBSERVACOES',{b:1}).t(o.obs);R.sep();R.c(cfg.orcRodape||'Orcamento sujeito a alteracao apos a validade.',{b:1}).sep();if(cfg.tel)R.c('Telefone: '+cfg.tel);return R.fim()}
+async function imprimirRapido(fn,x){const I=IMP();const C=I.cols||(I.papel==='58'?32:48);const nV=Math.min(3,Math.max(1,parseInt(cfg.notaVias)||1));
+ const texto=Array.from({length:nV},(_,i)=>fn(x,nV>1?VIAS[i]:'',C)).join('');
+ try{const r=await rvDesktop.imprimirRaw({impressora:I.impressora||'',texto});if(r&&r.ok){toast(nV>1?nV+' vias enviadas para a impressora':'Enviado para a impressora');return true}
+  toast('Impressão rápida não funcionou'+(r&&r.erro?' ('+r.erro+')':'')+' — usando o modo gráfico');return false}catch(e){toast('Impressão rápida não funcionou — usando o modo gráfico');return false}}
+const usaRapido=p=>p!=='a4'&&IMP().modo!=='grafico'&&window.rvDesktop&&rvDesktop.imprimirRaw;
+async function imprimirG(g){const p=IMP().papel||'80';if(usaRapido(p)&&await imprimirRapido(rawGar,g))return;imprimir(p==='a4'?docGarA4(g):docGarT(g),p)}
+async function imprimirV(v){const p=IMP().papel||'80';if(usaRapido(p)&&await imprimirRapido(rawVenda,v))return;imprimir(p==='a4'?docVendaA4(v):docVendaT(v),p)}
+async function imprimirO(o){const p=IMP().papel||'80';if(usaRapido(p)&&await imprimirRapido(rawOrc,o))return;imprimir(p==='a4'?docOrcA4(o):docOrcT(o),p)}
+window.__rawPreview=(k,id,C)=>{const x=S[k][id];return x?(k==='v'?rawVenda:k==='g'?rawGar:rawOrc)(x,'1a VIA - CLIENTE',C||48):''};
 function pdfDoc(k,x){imprimir(k==='g'?docGarA4(x):k==='v'?docVendaA4(x):docOrcA4(x),'a4',(k==='g'?'Garantia-':k==='v'?'Venda-':'Orcamento-')+numF(x)+'-'+nomeArq(x.cliNome||'Consumidor')+'.pdf')}
 
 /* ========== confirmar ========== */
@@ -1051,8 +1097,8 @@ document.addEventListener('change',async e=>{const t=e.target;
 function reduzImg(file,M,tipo){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const s=Math.min(1,M/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*s));c.height=Math.max(1,Math.round(img.height*s));const x=c.getContext('2d');if(tipo!=='image/png'){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height)}x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);let d=c.toDataURL(tipo);if(d.length>200000)d=c.toDataURL('image/jpeg',.8);res(d)};img.onerror=()=>{URL.revokeObjectURL(u);rej()};img.src=u})}
 
 /* impressora deste computador: salva na hora em que muda */
-function salvarImpPC(){if(!$('#cfImp'))return;PDV.papel=$('#cfPapel').value;PDV.impressora=$('#cfImp').value;PDV.margem=$('#cfMarg').value.trim();PDV.direto=$('#cfDireto').checked;savePDV()}
-document.addEventListener('change',e=>{if(['cfPapel','cfImp','cfDireto','cfMarg'].includes(e.target.id)){salvarImpPC();toast(e.target.id==='cfImp'?'Impressora deste computador: '+($('#cfImp').value||'Padrão do Windows'):'Impressão deste computador salva')}});
+function salvarImpPC(){if(!$('#cfImp'))return;PDV.modo=$('#cfModo').value;PDV.cols=+$('#cfCols').value||0;PDV.papel=$('#cfPapel').value;PDV.impressora=$('#cfImp').value;PDV.margem=$('#cfMarg').value.trim();PDV.direto=$('#cfDireto').checked;savePDV()}
+document.addEventListener('change',e=>{if(['cfPapel','cfImp','cfDireto','cfMarg','cfModo','cfCols'].includes(e.target.id)){salvarImpPC();toast(e.target.id==='cfImp'?'Impressora deste computador: '+($('#cfImp').value||'Padrão do Windows'):'Impressão deste computador salva')}});
 /* ========== eventos ========== */
 document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.f;if(f&&f in F){F[f]=e.target.value;BD[ui.view]()}});
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.f&&t.tagName==='SELECT'&&t.dataset.f in F){F[t.dataset.f]=t.value;BD[ui.view]()}});
