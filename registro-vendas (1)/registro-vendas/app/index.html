@@ -759,7 +759,7 @@ let mode='sb',sb=null,loja=null,user=null,papel='',chan=null,online=true;
 let ui={view:'inicio'};
 try{Object.assign(ui,JSON.parse(localStorage.getItem('rv-ui-v3')||'{}'))}catch(e){}
 function saveUI(){try{localStorage.setItem('rv-ui-v3',JSON.stringify(ui))}catch(e){}}
-const F={vde:'',vate:'',rq:'',rst:'aberto',cxd:'',cxp:'',rlm:'',vq:'',vper:'hoje',iq:'',gq:'',gst:'',oq:'',ost:'',cq:'',pq:''};
+const F={cord:(()=>{try{return localStorage.getItem('rv-cord')||'az'}catch(e){return'az'}})(),vde:'',vate:'',rq:'',rst:'aberto',cxd:'',cxp:'',rlm:'',vq:'',vper:'hoje',iq:'',gq:'',gst:'',oq:'',ost:'',cq:'',pq:''};
 function mergeCfg(c){const o={...JSON.parse(JSON.stringify(DEF)),...(c||{})};if(!o.termos)o.termos=TERMOS_PADRAO;o.logo=safeImg(o.logo);return o}
 
 /* ========== documentos: CPF/CNPJ, telefone, CEP ========== */
@@ -932,8 +932,12 @@ BD.orcamentos=()=>{let L=F.oq.trim()?busca(F.oq).O:Object.values(S.o).sort(byRec
  $('#vb').innerHTML=(L.length?`<p class="sum"><span><b>${L.length}</b> ${L.length===1?'orçamento':'orçamentos'}</span><span>Total <b>${esc(brl(L.reduce((s,o)=>s+totO(o),0)))}</b></span></p>`:'')+linhasO(L,Object.keys(S.o).length?'Nenhum orçamento encontrado com esses filtros.':'Nenhum orçamento ainda. Clique em “Novo orçamento”.')};
 
 /* Clientes */
-SH.clientes=()=>`<div class="tool"><input type="search" data-f="cq" value="${esc(F.cq)}" placeholder="Buscar por nome, CPF/CNPJ, telefone ou cidade" autocomplete="off"><button class="btn sm" data-act="csvC">Baixar planilha</button></div>`;
-BD.clientes=()=>{const q=low(F.cq),qd=dig(F.cq);let L=Object.values(S.c).filter(c=>!q||cliText(c).includes(q)||(qd.length>=3&&(dig(c.doc).includes(qd)||dig(c.tel).includes(qd)))).sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR'));
+SH.clientes=()=>`<div class="tool"><input type="search" data-f="cq" value="${esc(F.cq)}" placeholder="Buscar por nome, CPF/CNPJ, telefone ou cidade" autocomplete="off"><select data-f="cord" aria-label="Ordenar">${[['az','Ordem alfabética (A–Z)'],['za','Ordem alfabética (Z–A)'],['novos','Cadastrados mais recentes'],['antigos','Cadastrados mais antigos'],['compra','Compraram por último'],['valor','Quem mais comprou']].map(([k,t])=>`<option value="${k}"${F.cord===k?' selected':''}>${t}</option>`).join('')}</select><button class="btn sm" data-act="csvC">Baixar planilha</button></div>`;
+const criadoC=c=>+c.criado||parseInt(String(c.id||'').slice(0,-6),36)||0;
+function statsC(){const m={};Object.values(S.v).forEach(v=>{if(!v.cliId)return;const x=m[v.cliId]=m[v.cliId]||{ult:'',tot:0};if((v.data||'')>x.ult)x.ult=v.data||'';x.tot+=totV(v)});return m}
+BD.clientes=()=>{const q=low(F.cq),qd=dig(F.cq);let L=Object.values(S.c).filter(c=>!q||cliText(c).includes(q)||(qd.length>=3&&(dig(c.doc).includes(qd)||dig(c.tel).includes(qd))));try{localStorage.setItem('rv-cord',F.cord)}catch(e){}
+ const az=(a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR',{sensitivity:'base'}),st=['compra','valor'].includes(F.cord)?statsC():null,gs=c=>st[c.id]||{ult:'',tot:0};
+ L.sort(F.cord==='za'?(a,b)=>az(b,a):F.cord==='novos'?(a,b)=>criadoC(b)-criadoC(a)||az(a,b):F.cord==='antigos'?(a,b)=>criadoC(a)-criadoC(b)||az(a,b):F.cord==='compra'?(a,b)=>gs(b).ult.localeCompare(gs(a).ult)||az(a,b):F.cord==='valor'?(a,b)=>gs(b).tot-gs(a).tot||az(a,b):az);
  const nG={},nO={};Object.values(S.g).forEach(g=>{if(g.cliId)nG[g.cliId]=(nG[g.cliId]||0)+1});Object.values(S.o).forEach(o=>{if(o.cliId)nO[o.cliId]=(nO[o.cliId]||0)+1});
  $('#vb').innerHTML=!L.length?`<div class="card"><p class="empty">${Object.keys(S.c).length?'Nenhum cliente encontrado.':'Nenhum cliente cadastrado ainda.'}</p><button class="btn pri" data-act="novoCli" style="margin-top:10px">${ic('plus')}Cadastrar cliente</button></div>`:
  `<p class="sum"><span><b>${L.length}</b> clientes</span></p><div class="tablebox"><table class="stack"><thead><tr><th>Cliente</th><th>CPF / CNPJ</th><th>Cidade</th><th class="r">Garantias</th><th class="r">Orçamentos</th><th></th></tr></thead><tbody>
