@@ -125,7 +125,7 @@ ipcMain.handle('rv-pdf', async (e, o) => {
 });
 
 const telas = [
-  ['Início', 'inicio'], ['Vendas', 'vendas'], ['A receber', 'receber'], ['Caixa do dia', 'caixa'], ['Garantias', 'garantias'],
+  ['Início', 'inicio'], ['Vendas', 'vendas'], ['A receber', 'receber'], ['Caixa do dia', 'caixa'], ['Garantias', 'garantias'], ['Devoluções', 'devolucoes'],
   ['Orçamentos', 'orcamentos'], ['Clientes', 'clientes'], ['Produtos', 'produtos'], ['Relatório do mês', 'relatorio'], ['Ajustes', 'ajustes']
 ];
 
