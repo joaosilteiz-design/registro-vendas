@@ -491,6 +491,7 @@ td.neg{color:var(--danger)}
 @media(max-width:600px){.drow{grid-template-columns:22px minmax(0,1fr)}.drow .dq,.drow .dp{grid-column:2}.drow.livre{grid-template-columns:minmax(0,1fr) 60px 36px}.drow.livre .dlp{grid-column:1/3}}
 .chks{display:flex;gap:6px 22px;flex-wrap:wrap}
 textarea.need{border-color:#f59e0b;background-color:light-dark(#fffbeb,#2e2410)}
+.pdfbase{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}.pdfbase .pb{flex:1 1 260px;min-width:0;padding:8px 11px;border:1px dashed var(--line);border-radius:8px;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=(t.tHead&&t.tHead.rows[0]&&t.tHead.rows[0].cells[i]?.textContent)||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -922,7 +923,7 @@ function linhasO(L,vazio){return L.length?`<div class="tablebox"><table class="s
  <td><b>Nº ${esc(numF(o))}</b><span class="sub">${esc(dBR4(o.data))}</span></td>
  <td><b>${esc(o.cliNome||'')}</b><span class="sub">${esc(fmtDoc(o.cliDoc)||fmtTel(o.cliTel)||'')}</span></td>
  <td>${o.titulo?`<b>${esc(o.titulo)}</b><span class="sub">${esc(itensTxt(o))}</span>`:esc(itensTxt(o))}</td><td class="r"><b>${esc(brl(totO(o)))}</b></td><td>${esc(dBR4(validO(o)))}</td><td>${tag(sitO(o))}</td>
- <td class="act"><button class="btn sm" data-act="verO" data-id="${esc(o.id)}">Ver / PDF</button> <button class="btn sm" data-act="editO" data-id="${esc(o.id)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`:`<div class="card"><p class="empty">${vazio}</p></div>`}
+ <td class="act"><button class="btn sm" data-act="verO" data-id="${esc(o.id)}">Ver / PDF</button> <button class="btn sm" data-act="pastaO" data-id="${esc(o.id)}" title="Abrir a pasta de PDFs deste cliente">Pasta</button> <button class="btn sm" data-act="editO" data-id="${esc(o.id)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`:`<div class="card"><p class="empty">${vazio}</p></div>`}
 
 /* Início */
 SH.inicio=()=>`<div class="searchbig">${lupa}<input type="search" data-f="iq" value="${esc(F.iq)}" placeholder="Consultar: nome, CPF, telefone, produto, nº de série ou nº da venda" autocomplete="off"></div>
@@ -983,7 +984,7 @@ BD.clientes=()=>{const q=low(F.cq),qd=dig(F.cq);let L=Object.values(S.c).filter(
  $('#vb').innerHTML=!L.length?`<div class="card"><p class="empty">${Object.keys(S.c).length?'Nenhum cliente encontrado.':'Nenhum cliente cadastrado ainda.'}</p><button class="btn pri" data-act="novoCli" style="margin-top:10px">${ic('plus')}Cadastrar cliente</button></div>`:
  `<p class="sum"><span><b>${L.length}</b> clientes</span></p><div class="tablebox"><table class="stack"><thead><tr><th>Cliente</th><th>CPF / CNPJ</th><th>Cidade</th><th class="r">Garantias</th><th class="r">Orçamentos</th><th></th></tr></thead><tbody>
  ${L.map(c=>`<tr><td><b>${esc(c.nome)}</b><span class="sub">${esc(fmtTel(c.tel))}</span></td><td>${esc(fmtDoc(c.doc))}</td><td>${esc([c.cidade,c.uf].filter(Boolean).join('/'))}</td><td class="r">${nG[c.id]||0}</td><td class="r">${nO[c.id]||0}</td>
- <td class="act"><button class="btn sm" data-act="verC" data-id="${esc(c.id)}">Ficha</button> <button class="btn sm" data-act="editC" data-id="${esc(c.id)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`};
+ <td class="act"><button class="btn sm" data-act="verC" data-id="${esc(c.id)}">Ficha</button> <button class="btn sm" data-act="pastaC" data-id="${esc(c.id)}" title="Abrir a pasta de PDFs deste cliente">Pasta</button> <button class="btn sm" data-act="editC" data-id="${esc(c.id)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`};
 
 /* Produtos */
 SH.produtos=()=>`<div class="tool"><input type="search" data-f="pq" value="${esc(F.pq)}" placeholder="Buscar produto ou serviço" autocomplete="off"></div><p class="hint" style="margin:0 0 12px">Cadastrar produtos é opcional: eles aparecem como sugestão ao digitar nos orçamentos e garantias, já com preço e prazo de garantia.</p>`;
@@ -1022,6 +1023,10 @@ SH.ajustes=()=>`<div class="cols2" style="margin-top:12px">
   <div class="g2"><label><span>Modo de impressão (bobina)</span><select id="cfModo"><option value="rapido"${IMP().modo!=='grafico'?' selected':''}>Rápido — texto direto na impressora (recomendado)</option><option value="grafico"${IMP().modo==='grafico'?' selected':''}>Gráfico — letras do Windows (mais lento)</option></select></label>
   <label><span>Caracteres por linha</span><select id="cfCols"><option value="0"${!IMP().cols?' selected':''}>Automático (48 na de 80 mm, 32 na de 58 mm)</option><option value="48"${IMP().cols===48?' selected':''}>48</option><option value="42"${IMP().cols===42?' selected':''}>42</option><option value="40"${IMP().cols===40?' selected':''}>40</option><option value="32"${IMP().cols===32?' selected':''}>32</option></select></label></div>
   <p class="hint" style="margin:-4px 0 10px">No modo rápido a impressora usa a letra interna dela e imprime na hora. Se sair cortado ou desalinhado, troque os caracteres por linha para 42.</p>
+  <div class="secT">PDFs dos clientes (neste computador)</div>
+  <p class="hint" style="margin:0 0 8px">Cada PDF (orçamento, garantia, venda, devolução) é salvo sozinho numa pasta com o nome do cliente.</p>
+  <div class="pdfbase"><span class="pb" id="cfPdfBase">${esc(PDV.pdfBase||'Documentos\\Registro de Vendas (padrão)')}</span><button type="button" class="btn sm" data-act="pdfBaseEsc">Escolher outra pasta…</button>${PDV.pdfBase?'<button type="button" class="btn sm" data-act="pdfBasePad">Usar a padrão</button>':''}<button type="button" class="btn sm" data-act="pdfBaseAbrir">Abrir pasta</button></div>
+  <label><span>Depois de salvar o PDF</span><select id="cfPdfDep"><option value="abrir"${(PDV.pdfDepois||'abrir')==='abrir'?' selected':''}>Abrir o PDF</option><option value="pasta"${PDV.pdfDepois==='pasta'?' selected':''}>Mostrar na pasta do cliente (para arrastar no WhatsApp)</option><option value="nada"${PDV.pdfDepois==='nada'?' selected':''}>Só salvar</option></select></label>
   <label class="chk"><input type="checkbox" id="cfDireto"${IMP().direto?' checked':''}> Imprimir direto, sem abrir a janela de impressão</label>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn pri">Salvar ajustes</button><button type="button" class="btn" data-act="notaTeste">Imprimir teste</button></div>
  </form>
@@ -1042,7 +1047,7 @@ SH.ajustes=()=>`<div class="cols2" style="margin-top:12px">
   <div class="card danger"><div class="ch"><h2>Apagar tudo</h2></div><p class="empty" style="margin-bottom:12px">Remove clientes, garantias, orçamentos e produtos da loja, em todos os computadores.</p><button class="btn del" data-act="wipe">Apagar todos os dados</button></div>
  </div></div>`;
 let membrosCache=null,logoTmp=null;
-BD.ajustes=()=>{const c=$('#cfCount');if(!c)return;
+BD.ajustes=()=>{$('#vb').innerHTML='';const c=$('#cfCount');if(!c)return;
  c.textContent=`${Object.keys(S.v).length} vendas · ${Object.keys(S.c).length} clientes · ${Object.keys(S.g).length} garantias · ${Object.keys(S.o).length} orçamentos · ${Object.keys(S.p).length} produtos`;
  $('#cfUser').textContent=user?user.email:'';$('#cfCod').textContent=loja&&loja.codigo||'—';
  const si=$('#cfImp');if(si&&!si.dataset.ok&&window.rvDesktop){si.dataset.ok=1;rvDesktop.impressoras().then(L=>{if(!Array.isArray(L)||!$('#cfImp'))return;const cur=$('#cfImp').value;
@@ -1295,7 +1300,7 @@ function verDoc(k,id){const x=S[k][id];if(!x)return;docAtual={k,id};$('#dCV').op
  $('#docB').className=k==='v'?'doc t':'doc a4';$('#docB').parentElement.classList.toggle('tn',k==='v');$('#docB').innerHTML=k==='g'?docGarA4(x):k==='v'?docVendaT(x):docOrcA4(x);$('#docX').innerHTML=k==='g'?acionHist(x):'';
  const tel=(cliDe(x)||{}).tel||x.cliTel;
  $('#docF').innerHTML=`<button class="btn sm" data-act="${k==='g'?'editG':k==='v'?'editV':'editO'}" data-id="${esc(x.id)}">Editar</button>${k==='g'&&sitG(x).k!=='encerrada'?`<button class="btn sm pri" data-act="acion" data-id="${esc(x.id)}">Acionar garantia</button>`:''}${k==='v'?`<button class="btn sm" data-act="devolV" data-id="${esc(x.id)}">Devolução</button>`:''}${k==='v'&&aReceber(x)?`<button class="btn sm pri" data-act="recV" data-id="${esc(x.id)}">Marcar recebido</button>`:''}${k==='v'&&isFat(x.pag)&&x.recebidoEm?`<span class="tag ok" style="align-self:center">Recebido ${esc(dBR(x.recebidoEm))}</span>`:''}${k==='o'&&x.status!=='aprovado'?`<button class="btn sm" data-act="aprovarO" data-id="${esc(x.id)}">Marcar aprovado</button>`:''}${k==='o'?`<button class="btn sm" data-act="orcParaVenda" data-id="${esc(x.id)}">Virar venda</button>`:''}${k!=='g'?`<button class="btn sm" data-act="${k==='v'?'vendaParaGar':'orcParaGar'}" data-id="${esc(x.id)}">Gerar garantia</button>`:''}<span class="sp"></span>
- <a class="btn sm" href="${esc(waLink(tel,k==='g'?txtG(x):k==='v'?txtV(x):txtO(x)))}" target="_blank" rel="noopener">WhatsApp</a><button class="btn sm" data-act="docPdf">Salvar PDF</button><button class="btn pri" data-act="docImp">Imprimir${IMP().papel!=='a4'?' notinha':''}</button>`;
+ <a class="btn sm" href="${esc(waLink(tel,k==='g'?txtG(x):k==='v'?txtV(x):txtO(x)))}" target="_blank" rel="noopener">WhatsApp</a><button class="btn sm" data-act="docPasta" title="Abrir a pasta de PDFs deste cliente">Pasta do cliente</button><button class="btn sm" data-act="docPdf">Salvar PDF</button><button class="btn pri" data-act="docImp">Imprimir${IMP().papel!=='a4'?' notinha':''}</button>`;
  $('#dDoc').open||$('#dDoc').showModal()}
 
 /* ========== A receber · Caixa do dia · Relatório do mês ========== */
@@ -1524,7 +1529,7 @@ function docDevolA4(d){const mov=/^(Estorno|Pix|Dinheiro)/.test(d.forma);
  ${d.obs?`<div class="box"><div class="bt">Observações</div><div style="white-space:pre-wrap">${esc(d.obs)}</div></div>`:''}
  <p style="margin:16px 0 0;text-align:justify">Declaro que recebi ${d.forma==='Crédito na loja (vale)'?'o crédito (vale) de <b>'+esc(brl(d.valor))+'</b> para usar em compras na loja':d.forma==='Troca por outra peça'?'a troca da(s) peça(s) acima':d.forma==='Abatimento no faturado'?'o abatimento de <b>'+esc(brl(d.valor))+'</b> no valor que devo à loja':'o valor de <b>'+esc(brl(d.valor))+'</b> ('+esc(d.forma.toLowerCase())+')'}, referente à devolução da(s) peça(s) descrita(s) neste comprovante.</p>
  <div class="ass"><div>${esc(d.cliNome||'Cliente')}</div><div>${esc(cfg.loja)}${d.por?' — '+esc(d.por):''}</div></div>`}
-function pdfDevol(d){imprimir(docDevolA4(d),'a4','Devolucao-'+numF(d)+'-'+nomeArq(d.cliNome||'Consumidor')+'.pdf')}
+function pdfDevol(d){pdfExtra={cliente:nomePasta(d)};imprimir(docDevolA4(d),'a4','Devolucao '+numF(d)+' - '+arqData(d.data)+'.pdf')}
 function imprimirDevol(d){const doc=fmtDoc(d.cliDoc);
  const L=[['c',String(cfg.loja).toUpperCase(),{b:1,big:1}]];if(cfg.lojaDoc)L.push(['c','CNPJ '+cfg.lojaDoc]);if(cfg.tel)L.push(['c','Telefone: '+cfg.tel]);
  L.push(['sep'],['c','COMPROVANTE DE DEVOLUCAO',{b:1}],['c',/^(Estorno|Pix|Dinheiro)/.test(d.forma)?'REEMBOLSO / ESTORNO':String(d.forma).toUpperCase()],['lr','Numero: '+numF(d),dBR4(d.data)]);
@@ -1559,7 +1564,7 @@ async function imprimir(html0,papel,pdfNome,vias){if(imprimindo)return;imprimind
  if(papel==='a4'){a.className='doc a4';a.style.width='210mm';a.style.padding='11mm 13mm';$('#pageStyle').textContent='@page{size:A4;margin:0}'}
  else{const larg=papel==='58'?48:72;let mg=num(IMP().margem);if(String(IMP().margem||'').trim()===''||!(mg>=0&&mg<=15))mg=2;a.className='doc t';a.style.width=larg+'mm';a.style.padding=`6mm ${mg}mm 0`;$('#pageStyle').textContent=`@page{size:${larg}mm auto;margin:0}`}
  a.innerHTML=html;document.body.classList.add('printing');await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
- try{if(pdfNome){if(window.rvDesktop&&rvDesktop.pdf){const r=await rvDesktop.pdf({nome:pdfNome});if(r&&r.ok)toast('PDF salvo'+(r.caminho?': '+r.caminho:''));else if(r&&r.erro)toast('Não foi possível salvar o PDF: '+r.erro)}
+ try{if(pdfNome){if(window.rvDesktop&&rvDesktop.pdf){const r=await rvDesktop.pdf({nome:pdfNome,...(pdfExtra||{}),base:PDV.pdfBase||'',depois:PDV.pdfDepois||'abrir'});pdfExtra=null;if(r&&r.ok)toast('PDF salvo: '+(r.caminho||''));else if(r&&r.erro)toast('Não foi possível salvar o PDF: '+r.erro)}
    else{toast('Na janela que abrir, escolha “Salvar como PDF”');window.print()}}
   else if(window.rvDesktop){for(let i=0;i<nV;i++){if(i){a.innerHTML=rotulo(i)+html0;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))}const r=await rvDesktop.imprimir({papel,larguraMm:papel==='58'?48:papel==='a4'?0:72,alturaPx:Math.ceil(a.getBoundingClientRect().height),silent:!!IMP().direto,impressora:IMP().impressora||''});
    if(r&&!r.ok){if(r.erro&&!/cancel/i.test(r.erro))toast('Não foi possível imprimir: '+r.erro);break}}if(IMP().direto)toast(nV>1?nV+' vias enviadas para a impressora':'Enviado para a impressora')}
@@ -1611,7 +1616,12 @@ async function imprimirG(g){const p=IMP().papel||'80';if(usaRapido(p)&&await imp
 async function imprimirV(v){const p=IMP().papel||'80';if(usaRapido(p)&&await imprimirRapido(rawVenda,v))return;imprimir(p==='a4'?docVendaA4(v):docVendaT(v),p)}
 async function imprimirO(o){const p=IMP().papel||'80';if(usaRapido(p)&&await imprimirRapido(rawOrc,o))return;imprimir(p==='a4'?docOrcA4(o):docOrcT(o),p)}
 window.__rawPreview=(k,id,C)=>{const x=S[k][id];return x?(k==='v'?rawVenda:k==='g'?rawGar:rawOrc)(x,'1a VIA - CLIENTE',C||48):''};
-function pdfDoc(k,x){imprimir(k==='g'?docGarA4(x):k==='v'?docVendaA4(x):docOrcA4(x),'a4',(k==='g'?'Garantia-':k==='v'?'Venda-':'Orcamento-')+numF(x)+'-'+nomeArq(x.cliNome||'Consumidor')+'.pdf')}
+let pdfExtra=null;
+const nomePasta=x=>{const c=(typeof cliDe==='function'&&cliDe(x))||{};return String(c.nome||x.cliNome||'').trim()};
+const arqData=d=>(d||today()).split('-').reverse().join('-');
+function pdfDoc(k,x){pdfExtra={cliente:nomePasta(x)};const tit=k==='o'&&x.titulo?' - '+String(x.titulo).slice(0,50):'';
+ imprimir(k==='g'?docGarA4(x):k==='v'?docVendaA4(x):docOrcA4(x),'a4',(k==='g'?'Garantia ':k==='v'?'Venda ':'Orcamento ')+numF(x)+tit+' - '+arqData(x.data)+'.pdf')}
+async function abrirPastaCli(nome){if(!(window.rvDesktop&&rvDesktop.abrirPasta)){toast('Atualize o programa para usar as pastas de clientes');return}const r=await rvDesktop.abrirPasta({cliente:nome===undefined?undefined:String(nome||'').trim(),base:PDV.pdfBase||''});if(!r||!r.ok)toast('Não foi possível abrir a pasta'+(r&&r.erro?': '+r.erro:''))}
 
 /* ========== confirmar ========== */
 let onOk=null,kWord='';
@@ -1633,7 +1643,7 @@ function reduzImg(file,M,tipo){return new Promise((res,rej)=>{const img=new Imag
 
 /* impressora deste computador: salva na hora em que muda */
 function salvarImpPC(){if(!$('#cfImp'))return;PDV.modo=$('#cfModo').value;PDV.cols=+$('#cfCols').value||0;PDV.papel=$('#cfPapel').value;PDV.impressora=$('#cfImp').value;PDV.margem=$('#cfMarg').value.trim();PDV.direto=$('#cfDireto').checked;savePDV()}
-document.addEventListener('change',e=>{if(['cfPapel','cfImp','cfDireto','cfMarg','cfModo','cfCols'].includes(e.target.id)){salvarImpPC();toast(e.target.id==='cfImp'?'Impressora deste computador: '+($('#cfImp').value||'Padrão do Windows'):'Impressão deste computador salva')}});
+document.addEventListener('change',e=>{if(e.target.id==='cfPdfDep'){PDV.pdfDepois=e.target.value;savePDV();toast('Salvo para este computador');return}if(['cfPapel','cfImp','cfDireto','cfMarg','cfModo','cfCols'].includes(e.target.id)){salvarImpPC();toast(e.target.id==='cfImp'?'Impressora deste computador: '+($('#cfImp').value||'Padrão do Windows'):'Impressão deste computador salva')}});
 /* ========== eventos ========== */
 document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.f;if(f&&f in F){F[f]=e.target.value;BD[ui.view]()}});
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.f&&t.tagName==='SELECT'&&t.dataset.f in F){F[t.dataset.f]=t.value;BD[ui.view]()}});
@@ -1670,6 +1680,12 @@ document.addEventListener('click',e=>{
  case'dAdd':dItens.push({nome:'',qtd:1,preco:0,sel:true,livre:1});dItensRender();{const r=$$('#dvItens .dln');r[r.length-1].focus()}break;
  case'dRm':{const n=+b.closest('.drow').dataset.n;if(dItens.length>1){dItens.splice(n,1);dItensRender();if(!dValorMexido)dValorAuto()}break}
  case'delDForm':{const x=S.d[editD];if(x)confirmar(`Excluir a devolução Nº ${numF(x)} de ${brl(x.valor)}? O valor volta a contar no caixa e nas vendas.`,()=>{$('#dD').close();del('d',x.id);toast('Devolução excluída');render()});break}
+ case'pdfBaseEsc':(async()=>{if(!(window.rvDesktop&&rvDesktop.escolherPasta)){toast('Atualize o programa para escolher a pasta');return}const r=await rvDesktop.escolherPasta();if(r&&r.ok){PDV.pdfBase=r.caminho;savePDV();toast('PDFs vão para: '+r.caminho);shellOf=null;render()}})();break;
+ case'pdfBasePad':PDV.pdfBase='';savePDV();toast('Usando a pasta padrão: Documentos\\Registro de Vendas');shellOf=null;render();break;
+ case'pdfBaseAbrir':abrirPastaCli();break;
+ case'docPasta':if(docAtual){const x=S[docAtual.k][docAtual.id];abrirPastaCli(x?nomePasta(x):'')}break;
+ case'pastaC':{const c=S.c[id];abrirPastaCli(c?c.nome:'');break}
+ case'pastaO':{const o=S.o[id];abrirPastaCli(o?nomePasta(o):'');break}
  case'acion':abrirAcion(id);break;
  case'acEdit':{const[g1,a1]=id.split('|');abrirAcion(g1,a1);break}
  case'acImp':{const[g1,a1]=id.split('|');const g=S.g[g1],x=g&&(g.acion||[]).find(y=>y.id===a1);if(x)imprimirAcion(g,x);break}
