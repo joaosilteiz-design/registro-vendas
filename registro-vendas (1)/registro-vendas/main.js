@@ -111,18 +111,40 @@ ipcMain.handle('rv-raw', async (e, o) => {
 app.on('will-quit', () => { try { rvPs && rvPs.kill(); } catch (e) {} });
 
 // ===== Salvar PDF (orçamento / garantia) =====
+// PDFs: salvos sozinhos numa pasta por cliente (ex.: Documentos\Registro de Vendas\FULANO\Orcamento 0012 - 15-12-2026.pdf)
+const limpaNome = (t, max) => String(t || '').replace(/[\\/:*?"<>|\r\n\t]+/g, ' ').replace(/\s+/g, ' ').replace(/[. ]+$/, '').trim().slice(0, max || 80);
+const pastaBase = (o) => { const b = o && o.base && fs.existsSync(String(o.base)) ? String(o.base) : path.join(app.getPath('documents'), 'Registro de Vendas'); return b; };
+const pastaCliente = (o) => path.join(pastaBase(o), limpaNome(o && o.cliente, 80) || 'Sem cliente');
 ipcMain.handle('rv-pdf', async (e, o) => {
   try {
     const w = BrowserWindow.fromWebContents(e.sender);
-    const nome = String((o && o.nome) || 'documento.pdf').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120);
+    let nome = limpaNome((o && o.nome) || 'documento', 120); if (!/\.pdf$/i.test(nome)) nome += '.pdf';
     const dados = await e.sender.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true });
-    const r = await dialog.showSaveDialog(w, { title: 'Salvar PDF', defaultPath: path.join(app.getPath('documents'), nome.endsWith('.pdf') ? nome : nome + '.pdf'), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
-    if (r.canceled || !r.filePath) return { ok: false, erro: '' };
-    fs.writeFileSync(r.filePath, dados);
-    shell.openPath(r.filePath).catch(() => {});
-    return { ok: true, caminho: r.filePath };
+    let destino;
+    if (o && o.cliente !== undefined && !o.perguntar) {
+      const dir = pastaCliente(o); fs.mkdirSync(dir, { recursive: true });
+      destino = path.join(dir, nome);
+      if (fs.existsSync(destino)) { const b = nome.replace(/\.pdf$/i, ''); let n = 2; while (fs.existsSync(path.join(dir, b + ' (' + n + ').pdf'))) n++; destino = path.join(dir, b + ' (' + n + ').pdf'); }
+    } else {
+      const r = await dialog.showSaveDialog(w, { title: 'Salvar PDF', defaultPath: path.join(o && o.cliente !== undefined ? pastaCliente(o) : app.getPath('documents'), nome), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+      if (r.canceled || !r.filePath) return { ok: false, erro: '' };
+      destino = r.filePath; fs.mkdirSync(path.dirname(destino), { recursive: true });
+    }
+    fs.writeFileSync(destino, dados);
+    if (o && o.depois === 'pasta') shell.showItemInFolder(destino); else if (!(o && o.depois === 'nada')) shell.openPath(destino).catch(() => {});
+    return { ok: true, caminho: destino };
   } catch (err) { return { ok: false, erro: String(err && err.message || err) }; }
 });
+ipcMain.handle('rv-abrir-pasta', async (e, o) => {
+  try { const dir = o && o.cliente !== undefined ? pastaCliente(o) : pastaBase(o); fs.mkdirSync(dir, { recursive: true }); const er = await shell.openPath(dir); return er ? { ok: false, erro: er } : { ok: true, caminho: dir }; }
+  catch (err) { return { ok: false, erro: String(err && err.message || err) }; }
+});
+ipcMain.handle('rv-escolher-pasta', async (e) => {
+  const w = BrowserWindow.fromWebContents(e.sender);
+  const r = await dialog.showOpenDialog(w, { title: 'Escolha a pasta onde os PDFs dos clientes vão ficar', properties: ['openDirectory', 'createDirectory'] });
+  return r.canceled || !r.filePaths[0] ? { ok: false } : { ok: true, caminho: r.filePaths[0] };
+});
+ipcMain.handle('rv-pasta-padrao', async () => ({ caminho: path.join(app.getPath('documents'), 'Registro de Vendas') }));
 
 const telas = [
   ['Início', 'inicio'], ['Vendas', 'vendas'], ['A receber', 'receber'], ['Caixa do dia', 'caixa'], ['Garantias', 'garantias'], ['Devoluções', 'devolucoes'],
