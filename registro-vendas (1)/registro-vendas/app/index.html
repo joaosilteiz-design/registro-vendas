@@ -489,6 +489,8 @@ select.need:focus{box-shadow:0 0 0 3px light-dark(#fde68a,#5a4410);border-color:
 .drow.livre .rm{background:none;border:0;color:var(--muted);font-size:22px;cursor:pointer;min-height:38px}.drow.livre .rm:disabled{opacity:.25}
 td.neg{color:var(--danger)}
 @media(max-width:600px){.drow{grid-template-columns:22px minmax(0,1fr)}.drow .dq,.drow .dp{grid-column:2}.drow.livre{grid-template-columns:minmax(0,1fr) 60px 36px}.drow.livre .dlp{grid-column:1/3}}
+.chks{display:flex;gap:6px 22px;flex-wrap:wrap}
+textarea.need{border-color:#f59e0b;background-color:light-dark(#fffbeb,#2e2410)}
 
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=(t.tHead&&t.tHead.rows[0]&&t.tHead.rows[0].cells[i]?.textContent)||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -606,6 +608,7 @@ td.neg{color:var(--danger)}
    <label><span>Nº da nota / venda</span><input id="gRef" maxlength="40" placeholder="Opcional"></label>
    <label id="gStL"><span>Situação</span><select id="gSt"><option value="ativa">Ativa</option><option value="analise">Em análise (acionada)</option><option value="encerrada">Encerrada</option></select></label>
   </div>
+  <label><span>Peças trocadas / serviço realizado *</span><textarea id="gTroca" rows="2" maxlength="1000" placeholder="Obrigatório. Ex.: trocado o alternador completo; trocado regulador de voltagem e escovas"></textarea></label>
   <label><span>Observação (aparece no certificado)</span><textarea id="gObs" maxlength="1000" placeholder="Ex.: peça instalada no veículo placa ABC-1D23; defeito relatado…"></textarea></label>
   <details class="termos"><summary>Termos da garantia deste certificado</summary><textarea id="gTermos" rows="7" maxlength="4000"></textarea><p class="hint" style="margin:6px 0 0">O texto padrão fica em Ajustes.</p></details>
  </div>
@@ -736,7 +739,7 @@ td.neg{color:var(--danger)}
   <label id="dvDadosL" hidden><span>Chave Pix do cliente</span><input id="dvDados" maxlength="120" autocomplete="off"></label>
   <label><span>Observação</span><textarea id="dvObs" rows="2" maxlength="400" placeholder="Ex.: peça voltou na caixa lacrada; estorno pedido na maquininha"></textarea></label>
   <div class="tot" id="dvTot"></div>
-  <label class="chk"><input type="checkbox" id="dvImp"><span>Imprimir comprovante (2 vias: cliente e loja)</span></label>
+  <div class="chks"><label class="chk"><input type="checkbox" id="dvPdf"><span>Salvar comprovante em PDF (A4)</span></label><label class="chk"><input type="checkbox" id="dvImp"><span>Imprimir na térmica (2 vias)</span></label></div>
  </div>
  <div class="df"><button type="button" class="btn del ghost" id="delDForm" data-act="delDForm" hidden>Excluir</button><span class="sp"></span><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn pri">Salvar devolução</button></div>
 </form></dialog>
@@ -879,7 +882,7 @@ function go(k){if(!VIEWS[k])k='inicio';ui.view=k;saveUI();if(location.hash!=='#'
 addEventListener('hashchange',()=>{const k=location.hash.slice(1);if(VIEWS[k]&&k!==ui.view){ui.view=k;saveUI();shellOf=null;render()}});
 function navHTML(list){const hojeN=Object.values(S.v).filter(v=>v.data===today()).length,venc=Object.values(S.g).filter(g=>{const s=sitG(g);return s.k==='ativa'&&s.dias<=30}).length,ab=Object.values(S.o).filter(o=>sitO(o).k==='aberto').length,rv=Object.values(S.v).filter(v=>aReceber(v)&&sitR(v).k==='vencida').length;
  return list.map(k=>`<button class="nv" data-go="${k}"${ui.view===k?' aria-current="page"':''}>${ic(k)}<span>${VIEWS[k].t}</span>${k==='orcamentos'&&ab?`<span class="bd">${ab}</span>`:''}${k==='vendas'&&hojeN?`<span class="bd" title="vendas hoje">${hojeN}</span>`:''}${k==='receber'&&rv?`<span class="bd" title="vencidas">${rv}</span>`:''}${k==='garantias'&&venc?`<span class="bd" title="vencem em 30 dias">${venc}</span>`:''}</button>`).join('')}
-document.addEventListener('change',e=>{const t=e.target;if(t.matches&&t.matches('select.need')&&t.value)t.classList.remove('need')});
+document.addEventListener('change',e=>{const t=e.target;if(t.matches&&t.matches('select.need')&&t.value)t.classList.remove('need')});document.addEventListener('input',e=>{const t=e.target;if(t.matches&&t.matches('textarea.need')&&t.value.trim().length>=3)t.classList.remove('need')});
 function exigeTipo(L,box){const n=L.findIndex(i=>String(i.nome||'').trim()&&!i.tipo);if(n<0)return true;const s=$$(box+' .irow')[n],sel=s&&s.querySelector('.it');if(sel){sel.classList.add('need');sel.focus()}toast('Escolha se a peça “'+String(L[n].nome).trim()+'” é NOVA ou RECONDICIONADA');return false}
 function exigePag(){if($('#vPag').value)return true;$('#vPag').classList.add('need');$('#vPag').focus();toast('Escolha a forma de pagamento');return false}
 const NAVG=[['',['inicio']],['Vendas',['vendas','receber','caixa']],['Pós-venda',['garantias','devolucoes','orcamentos']],['Cadastros',['clientes','produtos']],['Gestão',['relatorio','ajustes']]];
@@ -1088,12 +1091,13 @@ function abrirGar(id,pre){editG=id||null;const g=id?S.g[id]:null;$('#dGt').textC
  $('#gCli').value=g?g.cliNome:(pre&&pre.cli||'');$('#gData').value=g?g.data:today();
  gItens=(g?g.itens.map(i=>({...i,tipo:i.tipo||'nova',...prazoI(g,i),_man:true})):(pre&&pre.itens)||[{nome:'',qtd:1,serie:'',tipo:''}]).map(i=>+i.prazo?i:{...i,...defPrazo(i)});gItensRender();
  $('#gValor').value=g?fin(g.valor):(pre&&pre.valor?fin(pre.valor):'');$('#gRef').value=g?g.ref||'':(pre&&pre.ref||'');$('#gSt').value=g?g.status||'ativa':'ativa';$('#gStL').hidden=!g;
- $('#gObs').value=g?g.obs||'':'';$('#gTermos').value=g?g.termos||cfg.termos:cfg.termos;$('#gDel').hidden=!g;gVenc();cliInfo('g');$('#dG').showModal();if(!g)setTimeout(()=>$('#gCli').focus(),30)}
-$('#fG').addEventListener('submit',e=>{e.preventDefault();if(!exigeTipo(gItens,'#gItens'))return;const itens=gItens.map(i=>{const p=+i.prazo?{prazo:+i.prazo,unid:i.unid||'meses'}:defPrazo(i);return{nome:String(i.nome||'').trim(),qtd:Math.max(1,parseInt(i.qtd)||1),serie:String(i.serie||'').trim(),tipo:i.tipo||'nova',prazo:p.prazo,unid:p.unid}}).filter(i=>i.nome);
+ $('#gObs').value=g?g.obs||'':'';$('#gTroca').value=g?g.troca||'':(pre&&pre.troca||'');$('#gTroca').classList.remove('need');$('#gTermos').value=g?g.termos||cfg.termos:cfg.termos;$('#gDel').hidden=!g;gVenc();cliInfo('g');$('#dG').showModal();if(!g)setTimeout(()=>$('#gCli').focus(),30)}
+$('#fG').addEventListener('submit',e=>{e.preventDefault();if(!gItens.some(i=>String(i.nome||'').trim())){const f=$('#gItens .in');if(f)f.focus();toast('Coloque pelo menos uma peça na garantia');return}if(!exigeTipo(gItens,'#gItens'))return;
+ if($('#gTroca').value.trim().length<3){$('#gTroca').classList.add('need');$('#gTroca').focus();toast('Escreva as peças trocadas / o serviço feito');return}const itens=gItens.map(i=>{const p=+i.prazo?{prazo:+i.prazo,unid:i.unid||'meses'}:defPrazo(i);return{nome:String(i.nome||'').trim(),qtd:Math.max(1,parseInt(i.qtd)||1),serie:String(i.serie||'').trim(),tipo:i.tipo||'nova',prazo:p.prazo,unid:p.unid}}).filter(i=>i.nome);
  if(!itens.length){toast('Informe pelo menos um produto ou serviço');return}
  const c=resolverCli('g');if(!c){toast('Informe o cliente');return}const old=editG?S.g[editG]:null;
  const g={...(old||{}),id:old?old.id:newId(),num:old?old.num:nextNum('g'),...snapCli(c),itens,data:$('#gData').value||today(),prazo:0,unid:'',
-  valor:r2(num($('#gValor').value)),ref:$('#gRef').value.trim(),status:old?$('#gSt').value:'ativa',obs:$('#gObs').value.trim(),termos:$('#gTermos').value.trim()||cfg.termos,criado:old?old.criado:Date.now(),por:old?old.por:(user&&user.email||'')};
+  valor:r2(num($('#gValor').value)),ref:$('#gRef').value.trim(),status:old?$('#gSt').value:'ativa',obs:$('#gObs').value.trim(),troca:$('#gTroca').value.trim(),termos:$('#gTermos').value.trim()||cfg.termos,criado:old?old.criado:Date.now(),por:old?old.por:(user&&user.email||'')};
  put('g',g);$('#dG').close();toast(old?'Garantia atualizada':'Garantia Nº '+numF(g)+' emitida');verDoc('g',g.id)});
 
 /* ========== orçamento ========== */
@@ -1238,7 +1242,7 @@ function docGarA4(g){const s=sitG(g);
  return cabec('CERTIFICADO DE GARANTIA',g)+boxCli(g)+`<table><thead><tr><th>Produto</th><th>Tipo</th><th class="r">Qtd</th><th>Nº de série</th><th>Garantia</th><th>Válida até</th></tr></thead><tbody>${g.itens.map(i=>`<tr><td>${esc(i.nome)}</td><td>${esc(tipoTxt(i)||'—')}</td><td class="r">${esc(i.qtd)}</td><td>${esc(i.serie||'—')}</td><td>${esc(prazoTxt(prazoI(g,i)))}</td><td><span class="valid">${esc(dBR4(vencI(g,i)))}</span></td></tr>`).join('')}</tbody></table>
  <div class="box"><div class="grid"><div><div class="bt">Data da compra / serviço</div><div class="v">${esc(dBR4(g.data))}</div></div>
  ${g.valor?`<div><div class="bt">Valor</div><div class="v">${esc(brl(g.valor))}</div></div>`:''}${g.ref?`<div><div class="bt">Nota / venda</div><div class="v">${esc(g.ref)}</div></div>`:''}${g.status&&g.status!=='ativa'?`<div><div class="bt">Situação</div><div class="v">${esc(s.t)}</div></div>`:''}</div></div>
- ${g.obs?`<div class="box"><div class="bt">Observações</div>${esc(g.obs)}</div>`:''}
+ ${g.troca?`<div class="box"><div class="bt">Peças trocadas / serviço realizado</div><div style="white-space:pre-wrap">${esc(g.troca)}</div></div>`:''}${g.obs?`<div class="box"><div class="bt">Observações</div>${esc(g.obs)}</div>`:''}
  <div class="box"><div class="bt">Termos da garantia</div><div class="termos">${esc(g.termos||cfg.termos)}</div></div>
  <div class="ass"><div>${esc(cfg.loja)}</div><div>Assinatura do cliente</div></div>`}
 const docLbl=d=>dig(d).length===11?'CPF':'CNPJ';
@@ -1253,7 +1257,7 @@ function docGarT(g){
  +`<div class="tr th"><span>### PRODUTO</span><span>QTD</span></div>`+g.itens.map((i,n)=>`<div class="it"><div class="tr"><span class="up">${String(n+1).padStart(3,'0')} ${esc(i.nome)}</span><span>${esc(n2(i.qtd).replace(',00',''))}</span></div>
   ${tipoTxt(i)?`<div class="up">Peca ${esc(tipoTxt(i))} - ${esc(prazoTxt(prazoI(g,i)))}</div>`:`<div>Garantia: ${esc(prazoTxt(prazoI(g,i)))}</div>`}${i.serie?`<div>Serie: ${esc(i.serie)}</div>`:''}<div class="tr"><span>VALIDA ATE:</span><span><b>${esc(dBR4(vencI(g,i)))}</b></span></div></div>`).join('<div class="tsep" style="margin:4px 0;opacity:.5"></div>')
  +`<div class="tsep"></div><div class="tr"><span>DATA DA COMPRA:</span><span>${esc(dBR4(g.data))}</span></div>${g.valor?`<div class="tr tot"><span>VALOR:</span><span>${esc(n2(g.valor))}</span></div>`:''}${g.ref?`<div class="tr"><span>NOTA/VENDA:</span><span>${esc(g.ref)}</span></div>`:''}
- ${g.obs?`<div class="tsep"></div><div>${esc(g.obs)}</div>`:''}<div class="tsep"></div><div class="tc b">TERMOS DA GARANTIA</div><div class="termos">${esc(g.termos||cfg.termos)}</div>
+ ${g.troca?`<div class="tsep"></div><div class="b">PECAS TROCADAS / SERVICO:</div><div style="white-space:pre-wrap">${esc(g.troca)}</div>`:''}${g.obs?`<div class="tsep"></div><div>${esc(g.obs)}</div>`:''}<div class="tsep"></div><div class="tc b">TERMOS DA GARANTIA</div><div class="termos">${esc(g.termos||cfg.termos)}</div>
  <div class="assl">Assinatura do cliente</div><div class="tsep"></div>`+tFim('Guarde este comprovante. Ele e necessario para usar a garantia.')}
 function docOrcA4(o){return cabec('ORÇAMENTO',o)+(o.titulo?`<div class="otit">${esc(o.titulo)}</div>`:'')+boxCli(o)+`<table><thead><tr><th style="width:8mm">#</th><th>Descrição</th><th class="r">Qtd</th><th class="r">Valor unit.</th><th class="r">Total</th></tr></thead><tbody>${o.itens.map((i,n)=>`<tr><td>${n+1}</td><td>${esc(i.nome)}</td><td class="r">${esc(i.qtd)}</td><td class="r">${esc(brl(i.preco))}</td><td class="r">${esc(brl(i.preco*i.qtd))}</td></tr>`).join('')}</tbody></table>
  <div class="tots"><div><span>Subtotal</span><span>${esc(brl(subO(o)))}</span></div>${o.desc?`<div><span>Desconto</span><span>− ${esc(brl(o.desc))}</span></div>`:''}<div class="g"><span>TOTAL</span><span>${esc(brl(totO(o)))}</span></div></div>
@@ -1463,7 +1467,7 @@ const qtdDev=(v,nome,exceto)=>devDe(v).filter(d=>d.id!==exceto).reduce((s,d)=>s+
 let editD=null,dVenda=null,dItens=[],dValorMexido=false;
 function abrirDevol(id,vendaId){const d=id?S.d[id]:null;editD=d?d.id:null;dValorMexido=!!d;
  $('#dDt').textContent=d?'Devolução Nº '+numF(d):'Nova devolução';$('#delDForm').hidden=!d;
- $('#dvData').value=d?d.data:today();$('#dvMot').value=d?d.motivo:'';$('#dvForma').value=d?d.forma:'';$('#dvDados').value=d?d.dados||'':'';$('#dvObs').value=d?d.obs||'':'';$('#dvImp').checked=!d;
+ $('#dvData').value=d?d.data:today();$('#dvMot').value=d?d.motivo:'';$('#dvForma').value=d?d.forma:'';$('#dvDados').value=d?d.dados||'':'';$('#dvObs').value=d?d.obs||'':'';{let o={imp:false,pdf:true};try{o=JSON.parse(localStorage.getItem('rv-dev-saida'))||o}catch(e){}$('#dvImp').checked=!d&&!!o.imp;$('#dvPdf').checked=!d&&!!o.pdf}
  $('#dvMot').classList.toggle('need',!d);$('#dvForma').classList.toggle('need',!d);
  const vs=Object.values(S.v).sort(byRecent).slice(0,300);$('#dlVendas').innerHTML=vs.map(v=>`<option value="${esc(numF(v))}">${esc((v.cliNome||'Consumidor')+' · '+dBR4(v.data)+' · '+brl(totV(v)))}</option>`).join('');
  const v=d&&d.vendaId?S.v[d.vendaId]:vendaId?S.v[vendaId]:null;
@@ -1510,7 +1514,17 @@ $('#fD').addEventListener('submit',e=>{e.preventDefault();
   ...(c?{cliId:c.id||'',cliNome:c.nome,cliDoc:c.doc||'',cliTel:c.tel||''}:{cliId:'',cliNome:'',cliDoc:'',cliTel:''}),
   itens,valor,forma:$('#dvForma').value,motivo:$('#dvMot').value,dados:$('#dvDados').closest('label').hidden?'':$('#dvDados').value.trim(),obs:$('#dvObs').value.trim(),
   por:old?old.por:operador(),pdv:old?old.pdv:PDV.num,criado:old?old.criado:Date.now()};
- put('d',d);$('#dD').close();toast(old?'Devolução atualizada':'Devolução Nº '+numF(d)+' registrada');if($('#dvImp').checked)imprimirDevol(d);render()});
+ put('d',d);$('#dD').close();toast(old?'Devolução atualizada':'Devolução Nº '+numF(d)+' registrada');try{localStorage.setItem('rv-dev-saida',JSON.stringify({imp:$('#dvImp').checked,pdf:$('#dvPdf').checked}))}catch(e){}if($('#dvImp').checked)imprimirDevol(d);if($('#dvPdf').checked)setTimeout(()=>pdfDevol(d),$('#dvImp').checked?600:0);render()});
+function docDevolA4(d){const mov=/^(Estorno|Pix|Dinheiro)/.test(d.forma);
+ return cabec('COMPROVANTE DE DEVOLUÇÃO',d)+`<div class="otit">${mov?'Reembolso / estorno':esc(d.forma)}</div>`+boxCli(d)
+ +`<div class="box"><div class="grid"><div><div class="bt">Venda de origem</div><div class="v">${d.vendaNum?'Nº '+esc(String(d.vendaNum).padStart(4,'0'))+(d.vendaData?' de '+esc(dBR4(d.vendaData)):''):'—'}</div></div><div><div class="bt">Motivo</div><div class="v">${esc(d.motivo)}</div></div>
+  <div><div class="bt">Forma de reembolso</div><div class="v">${esc(d.forma)}</div></div><div><div class="bt">${d.forma==='Pix'?'Chave Pix do cliente':'Dados do reembolso'}</div><div class="v">${esc(d.dados||'—')}</div></div></div></div>`
+ +`<table><thead><tr><th style="width:8mm">#</th><th>Peça devolvida</th><th>Tipo</th><th class="r">Qtd</th><th class="r">Valor unit.</th><th class="r">Total</th></tr></thead><tbody>${d.itens.map((i,n)=>`<tr><td>${n+1}</td><td>${esc(i.nome)}</td><td>${esc(TIPOS[i.tipo]||'')}</td><td class="r">${esc(i.qtd)}</td><td class="r">${esc(brl(i.preco))}</td><td class="r">${esc(brl(i.preco*i.qtd))}</td></tr>`).join('')}</tbody></table>
+ <div class="tots"><div class="g"><span>VALOR DEVOLVIDO</span><span>${esc(brl(d.valor))}</span></div></div>
+ ${d.obs?`<div class="box"><div class="bt">Observações</div><div style="white-space:pre-wrap">${esc(d.obs)}</div></div>`:''}
+ <p style="margin:16px 0 0;text-align:justify">Declaro que recebi ${d.forma==='Crédito na loja (vale)'?'o crédito (vale) de <b>'+esc(brl(d.valor))+'</b> para usar em compras na loja':d.forma==='Troca por outra peça'?'a troca da(s) peça(s) acima':d.forma==='Abatimento no faturado'?'o abatimento de <b>'+esc(brl(d.valor))+'</b> no valor que devo à loja':'o valor de <b>'+esc(brl(d.valor))+'</b> ('+esc(d.forma.toLowerCase())+')'}, referente à devolução da(s) peça(s) descrita(s) neste comprovante.</p>
+ <div class="ass"><div>${esc(d.cliNome||'Cliente')}</div><div>${esc(cfg.loja)}${d.por?' — '+esc(d.por):''}</div></div>`}
+function pdfDevol(d){imprimir(docDevolA4(d),'a4','Devolucao-'+numF(d)+'-'+nomeArq(d.cliNome||'Consumidor')+'.pdf')}
 function imprimirDevol(d){const doc=fmtDoc(d.cliDoc);
  const L=[['c',String(cfg.loja).toUpperCase(),{b:1,big:1}]];if(cfg.lojaDoc)L.push(['c','CNPJ '+cfg.lojaDoc]);if(cfg.tel)L.push(['c','Telefone: '+cfg.tel]);
  L.push(['sep'],['c','COMPROVANTE DE DEVOLUCAO',{b:1}],['c',/^(Estorno|Pix|Dinheiro)/.test(d.forma)?'REEMBOLSO / ESTORNO':String(d.forma).toUpperCase()],['lr','Numero: '+numF(d),dBR4(d.data)]);
@@ -1531,7 +1545,7 @@ BD.devolucoes=()=>{const m=F.dm||today().slice(0,7),q=low(F.dq.trim()),qn=parseI
  h+=L.length?`<div class="tablebox"><table class="stack"><thead><tr><th>Devolução</th><th>Cliente</th><th>Peças</th><th>Motivo</th><th>Reembolso</th><th class="r">Valor</th><th></th></tr></thead><tbody>${L.map(d=>`<tr>
   <td><b>Nº ${esc(numF(d))}</b><span class="sub">${esc(dBR4(d.data))}${d.vendaNum?' · venda Nº '+esc(String(d.vendaNum).padStart(4,'0')):''}</span></td><td><b>${esc(d.cliNome||'Consumidor')}</b>${d.cliDoc?`<span class="sub">${esc(fmtDoc(d.cliDoc))}</span>`:''}</td>
   <td>${esc((d.itens||[]).map(i=>(i.qtd>1?i.qtd+'× ':'')+i.nome).join(', '))}</td><td>${esc(d.motivo)}</td><td>${esc(d.forma)}${d.dados?`<span class="sub">${esc(d.dados)}</span>`:''}<span class="sub">${esc(d.por||'')}</span></td>
-  <td class="r"><b>${esc(brl(d.valor))}</b></td><td class="act"><button class="btn sm" data-act="impDevol" data-id="${esc(d.id)}">Imprimir</button> <button class="btn sm" data-act="editDevol" data-id="${esc(d.id)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`
+  <td class="r"><b>${esc(brl(d.valor))}</b></td><td class="act"><button class="btn sm pri" data-act="pdfDevol" data-id="${esc(d.id)}">PDF</button> <button class="btn sm" data-act="impDevol" data-id="${esc(d.id)}">Imprimir</button> <button class="btn sm" data-act="editDevol" data-id="${esc(d.id)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`
   :`<div class="card"><p class="empty">${q?'Nada encontrado.':'Nenhuma devolução neste mês. Para devolver uma venda, clique em “Nova devolução” ou abra a venda e use o botão “Devolução”.'}</p></div>`;
  $('#vb').innerHTML=h};
 
@@ -1581,7 +1595,7 @@ function rawGar(g,via,C){const R=Raw(C);rHead(R,C,'GARANTIA',g,via);R.c('CERTIFI
  R.lr('### PRODUTO','QTD');R.sep();
  g.itens.forEach((i,n)=>{R.lr(String(n+1).padStart(3,'0')+' '+String(i.nome).toUpperCase(),String(+i.qtd||1));R.t(tipoTxt(i)?('Peca '+tipoTxt(i)+' - '+prazoTxt(prazoI(g,i))).toUpperCase():'Garantia: '+prazoTxt(prazoI(g,i)));if(i.serie)R.t('Serie: '+i.serie);R.lr('VALIDA ATE:',dBR4(vencI(g,i)),{b:1});if(n<g.itens.length-1)R.nl()});
  R.sep().lr('DATA DA COMPRA:',dBR4(g.data));if(g.valor)R.lr('VALOR:',n2(g.valor),{b:1});if(g.ref)R.lr('NOTA/VENDA:',g.ref);
- if(g.obs)R.sep().t(g.obs);R.sep().c('TERMOS DA GARANTIA',{b:1}).t(g.termos||cfg.termos).nl(3).c('_'.repeat(Math.min(C,34))).c('Assinatura do cliente').sep();
+ if(g.troca)R.sep().t('PECAS TROCADAS / SERVICO:',{b:1}).t(g.troca);if(g.obs)R.sep().t(g.obs);R.sep().c('TERMOS DA GARANTIA',{b:1}).t(g.termos||cfg.termos).nl(3).c('_'.repeat(Math.min(C,34))).c('Assinatura do cliente').sep();
  R.c('Guarde este comprovante. Ele e necessario para usar a garantia.',{b:1}).sep();if(cfg.tel)R.c('Telefone: '+cfg.tel);return R.fim()}
 function rawOrc(o,via,C){const R=Raw(C);rHead(R,C,'ORCAMENTO',o,via);R.c('NAO E DOCUMENTO FISCAL',{b:1}).sep();rCli(R,o,true);
  if(o.titulo)R.c(String(o.titulo).toUpperCase(),{b:1}).sep();rItens(R,C,o.itens,false);
@@ -1605,8 +1619,8 @@ function confirmar(msg,ok,o={}){$('#kT').textContent=o.title||'Tem certeza?';$('
 $('#fK').addEventListener('submit',e=>{e.preventDefault();if(kWord&&$('#kW').value.trim().toUpperCase()!==kWord){toast('Digite '+kWord+' para confirmar');return}$('#dK').close();const f=onOk;onOk=null;if(f)f()});
 
 /* ========== backup ========== */
-const backupObj=()=>({app:'registro-vendas',versao:3,exportado:new Date().toISOString(),cfg,vendas:S.v,clientes:S.c,garantias:S.g,orcamentos:S.o,produtos:S.p});
-async function restaurar(o){const map={v:o.vendas,c:o.clientes,g:o.garantias,o:o.orcamentos,p:o.produtos||o.pecas};const n=Object.fromEntries(Object.entries(map).map(([k,v])=>[k,Object.keys(v||{}).length]));
+const backupObj=()=>({app:'registro-vendas',versao:3,exportado:new Date().toISOString(),cfg,vendas:S.v,clientes:S.c,garantias:S.g,orcamentos:S.o,produtos:S.p,devolucoes:S.d});
+async function restaurar(o){const map={v:o.vendas,c:o.clientes,g:o.garantias,o:o.orcamentos,p:o.produtos||o.pecas,d:o.devolucoes};const n=Object.fromEntries(Object.entries(map).map(([k,v])=>[k,Object.keys(v||{}).length]));
  confirmar(`Importar ${n.v} vendas, ${n.c} clientes, ${n.g} garantias, ${n.o} orçamentos e ${n.p} produtos? Registros iguais são substituídos e o resto é mantido.`,async()=>{
   const rows=[];for(const k in map)for(const id in map[k]||{}){const x=map[k][id];if(!x||typeof x!=='object')continue;rows.push({loja_id:loja.id,tipo:k,id:String(x.id||id).slice(0,100),data:{...x,id:String(x.id||id).slice(0,100)}})}
   if(o.cfg)rows.push({loja_id:loja.id,tipo:'cfg',id:'cfg',data:mergeCfg({...cfg,...o.cfg})});
@@ -1650,6 +1664,7 @@ document.addEventListener('click',e=>{
  case'pRm':{const n=+b.closest('.prow').dataset.n;if(vPags.length>2){vPags.splice(n,1);if(!vPags.some(p=>p.auto))vPags[vPags.length-1].auto=true;vTot()}break}
  case'novaDevol':abrirDevol();break;
  case'editDevol':abrirDevol(id);break;
+ case'pdfDevol':{const d=S.d[id];if(d)pdfDevol(d);break}
  case'impDevol':{const d=S.d[id];if(d)imprimirDevol(d);break}
  case'devolV':{if($('#dDoc').open)$('#dDoc').close();abrirDevol(null,id);break}
  case'dAdd':dItens.push({nome:'',qtd:1,preco:0,sel:true,livre:1});dItensRender();{const r=$$('#dvItens .dln');r[r.length-1].focus()}break;
